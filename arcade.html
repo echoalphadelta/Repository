@@ -879,7 +879,12 @@ floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 {
   const wall = mat({ color: '#0e0e11', roughness: 0.95, envMapIntensity: 0.2 }), lid = mat({ color: '#050506', roughness: 1, envMapIntensity: 0 });
   const add = (w, h, m, x, y, z, ry, rx = 0) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); p.receiveShadow = true; scene.add(p); };
-  add(ROOM.W, ROOM.TOP, wall, 0, ROOM.TOP / 2, RZ0, 0); add(ROOM.W, ROOM.TOP, wall, 0, ROOM.TOP / 2, RZ1, Math.PI);
+  { // the back wall, with the stairwell's two doorways cut in it, one over the other
+    const sh = new THREE.Shape([new THREE.Vector2(-ROOM.W / 2, 0), new THREE.Vector2(ROOM.W / 2, 0), new THREE.Vector2(ROOM.W / 2, ROOM.TOP), new THREE.Vector2(-ROOM.W / 2, ROOM.TOP)]);
+    [0, 3.2].forEach(y0 => sh.holes.push(new THREE.Path([new THREE.Vector2(-5.65, y0), new THREE.Vector2(-4.75, y0), new THREE.Vector2(-4.75, y0 + 2.1), new THREE.Vector2(-5.65, y0 + 2.1)])));
+    const both = wall.clone(); both.side = THREE.DoubleSide;
+    const bw = new THREE.Mesh(new THREE.ShapeGeometry(sh), both); bw.position.set(0, 0, RZ0); bw.receiveShadow = true; scene.add(bw); }
+  add(ROOM.W, ROOM.TOP, wall, 0, ROOM.TOP / 2, RZ1, Math.PI);
   add(ROOM.D, ROOM.TOP, wall, RX0, ROOM.TOP / 2, 0, Math.PI / 2); add(ROOM.D, ROOM.TOP, wall, RX1, ROOM.TOP / 2, 0, -Math.PI / 2);
   add(ROOM.W, ROOM.D, lid, 0, ROOM.TOP, 0, 0, Math.PI / 2);
   // a dark skirting board round the floor
@@ -1243,10 +1248,13 @@ const atMachine = (key, across, out) => { const m = MACHINES.find(m => m.key ===
 const SOLIDS = [...MACHINES, ...PROPS];
 
 // ---- the mezzanine: a deck across the back wall at the old ceiling height, hung off the wall with nothing
-// underneath it, a glass railing along its edge. A stairwell door in the back corner under it leads up to a
-// matching door on the deck, so the stairs take no room on the floor ----
-const STAIRDOOR = { x: -5.2, w: 0.9, h: 2.05 };
-const FOOT = { x: STAIRDOOR.x, z: RZ0 + 0.75 }, HEAD = { x: STAIRDOOR.x, z: RZ0 + 0.75 };
+// underneath it, a glass railing along its edge. An open doorway in the back corner marked Stairs leads into a
+// stairwell behind the wall: a flight up, a landing where it turns back, a second flight up to a doorway onto the deck ----
+const STAIRDOOR = { x: -5.2, w: 0.9, h: 2.1 };
+const FOOT = { x: STAIRDOOR.x, z: RZ0 + 0.6 }, HEAD = { x: STAIRDOOR.x, z: RZ0 + 0.6 };
+const SW = { x0: RX0, x1: -1.2, z0: RZ0 - 1.95, zm: RZ0 - 0.97, top: 5.6 };   // the stairwell behind the back wall: near lane z zm..RZ0, far lane z0..zm
+// the line you walk up it: x, z, and how high your feet are
+const STAIR_PATH = [[-5.2, RZ0 + 0.6, 0], [-5.2, RZ0 - 0.5, 0], [-4.6, RZ0 - 0.5, 0], [-2.1, RZ0 - 0.5, 1.6], [-1.65, RZ0 - 0.5, 1.6], [-1.65, RZ0 - 1.45, 1.6], [-2.1, RZ0 - 1.45, 1.6], [-4.6, RZ0 - 1.45, 3.2], [-5.2, RZ0 - 1.45, 3.2], [-5.2, RZ0 - 0.5, 3.2], [-5.2, RZ0 + 0.6, 3.2]];
 const CIRCLES = [];
 {
   const steel = mat({ color: '#2a2c32', roughness: 0.4, metalness: 0.8 }), dark = mat({ color: '#121216', roughness: 0.7, metalness: 0.3 });
@@ -1264,15 +1272,41 @@ const CIRCLES = [];
   const pane = box(ROOM.W, RH - 0.1, 0.012, glass, 0, DECK.y + (RH - 0.1) / 2 + 0.04, DECK.z1 + 0.02); pane.userData.passTap = true; scene.add(pane);
   tag(box(ROOM.W, 0.045, 0.06, steel, 0, DECK.y + RH, DECK.z1 + 0.02), 'deck');
   for (let x = RX0 + 0.02; x <= RX1; x += 1.5) tag(box(0.04, RH, 0.04, steel, Math.min(x, RX1 - 0.02), DECK.y + RH / 2, DECK.z1 + 0.02), 'deck');
-  // the two stairwell doors, one above the other: dark steel in a steel frame, a neon word over each
-  const leaf = mat({ color: '#1c1d22', roughness: 0.5, metalness: 0.6 }), handle = mat({ color: '#9a9ca4', roughness: 0.3, metalness: 0.9 });
-  [[0, 'UP'], [DECK.y, 'DOWN']].forEach(([y0, word]) => {
-    const z = RZ0 + 0.012, { x, w, h } = STAIRDOOR;
-    [[0.05, h + 0.05, -w / 2 - 0.025, (h + 0.05) / 2], [0.05, h + 0.05, w / 2 + 0.025, (h + 0.05) / 2], [w + 0.1, 0.05, 0, h + 0.025]].forEach(([bw, bh, bx, by]) => tag(box(bw, bh, 0.05, steel, x + bx, y0 + by, z + 0.025), 'stair'));
-    tag(box(w, h, 0.03, leaf, x, y0 + h / 2, z + 0.015), 'stair');
-    tag(box(0.035, 0.18, 0.04, handle, x + w * 0.36, y0 + 1.0, z + 0.045), 'stair');
-    neonSign(word === 'UP' ? 0.36 : 0.62, 0.2, '#3fe8ff', (g2, ww, hh) => tubeText(word, "italic 800 112px 'Kanit'", ww / 2, hh / 2)(g2), new THREE.Vector3(x, y0 + h + 0.24, RZ0 + 0.03), 0);
+  // the two doorways: open, a steel frame round each, a neon Stairs over each
+  [0, DECK.y].forEach(y0 => {
+    const { x, w, h } = STAIRDOOR, z = RZ0;
+    [[0.06, h + 0.06, -w / 2 - 0.03, (h + 0.06) / 2], [0.06, h + 0.06, w / 2 + 0.03, (h + 0.06) / 2], [w + 0.12, 0.06, 0, h + 0.03]].forEach(([bw, bh, bx, by]) => tag(box(bw, bh, 0.16, steel, x + bx, y0 + by, z), 'stair'));
+    neonSign(0.7, 0.24, '#3fe8ff', (g2, ww, hh) => tubeText('Stairs', "italic 800 112px 'Kanit'", ww / 2, hh / 2)(g2), new THREE.Vector3(x, y0 + h + 0.26, RZ0 + 0.03), 0);
   });
+  // the stairwell: dark walls, a wall between the two flights, solid steps with a lit nosing on each
+  const wallM = mat({ color: '#141418', roughness: 0.9 }), stepM = mat({ color: '#26272c', roughness: 0.6, metalness: 0.4 });
+  const W = SW.x1 - SW.x0, Dp = RZ0 - SW.z0, cx = (SW.x0 + SW.x1) / 2, cz = (SW.z0 + RZ0) / 2;
+  tag(box(W, 0.02, Dp, stepM, cx, -0.01, cz), 'stair');                              // floor
+  tag(box(W, 0.02, Dp, wallM, cx, SW.top, cz), 'stair');                             // ceiling
+  tag(box(W, SW.top, 0.04, wallM, cx, SW.top / 2, SW.z0 - 0.02), 'stair');            // back
+  tag(box(0.04, SW.top, Dp, wallM, SW.x0 - 0.02, SW.top / 2, cz), 'stair');           // left
+  tag(box(0.04, SW.top, Dp, wallM, SW.x1 + 0.02, SW.top / 2, cz), 'stair');           // right
+  tag(box(2.5, SW.top, 0.08, wallM, -3.35, SW.top / 2, SW.zm), 'stair');              // between the flights
+  const lane = RZ0 - SW.zm;
+  for (let k = 0; k < 10; k++) {
+    const t = (k + 1) * 0.16;
+    tag(box(0.25, t, lane, stepM, -4.6 + k * 0.25 + 0.125, t / 2, (SW.zm + RZ0) / 2), 'stair');                // first flight, near lane, going right
+    scene.add(box(0.03, 0.012, lane - 0.04, cyan, -4.6 + k * 0.25 + 0.235, t + 0.006, (SW.zm + RZ0) / 2));
+    const t2 = 1.6 + (k + 1) * 0.16;
+    tag(box(0.25, t2, lane, stepM, -2.1 - k * 0.25 - 0.125, t2 / 2, (SW.z0 + SW.zm) / 2), 'stair');           // second flight, far lane, coming back
+    scene.add(box(0.03, 0.012, lane - 0.04, cyan, -2.1 - k * 0.25 - 0.235, t2 + 0.006, (SW.z0 + SW.zm) / 2));
+  }
+  tag(box(SW.x1 - (-2.1), 1.6, Dp, stepM, (-2.1 + SW.x1) / 2, 0.8, cz), 'stair');      // the landing where it turns
+  tag(box(-4.6 - SW.x0, 0.15, Dp, stepM, (SW.x0 - 4.6) / 2, DECK.y - 0.075, cz), 'stair');   // the top landing, over the bottom one
+  // handrails along the dividing wall, and lamps on the landings
+  const rail = (x0, y0, x1, y1, z) => { const a = new THREE.Vector3(x0, y0, z), b2 = new THREE.Vector3(x1, y1, z), m = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, a.distanceTo(b2), 10), steel);
+    m.position.copy(a).add(b2).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b2.clone().sub(a).normalize()); scene.add(m); };
+  rail(-4.6, 0.9, -2.1, 2.5, SW.zm + 0.08); rail(-2.1, 2.5, -4.6, 4.1, SW.zm - 0.08);
+  [[-1.65, 1.6 + 2.3, cz], [-5.3, 2.4, cz], [-5.3, DECK.y + 2.1, cz]].forEach(([x, y, z]) => { const l = new THREE.PointLight('#ffe8cc', 2.2, 5, 1.6); l.position.set(x, y, z); scene.add(l); });
+}
+{
+  const cyan = new THREE.MeshBasicMaterial({ color: '#3fb8d8', toneMapped: false });
+  const box = (w, h, d, mt, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); b.position.set(x, y, z); return b; };
   // the high part of the room: a second neon line round the top of the walls, and lamps over the deck
   [[ROOM.W, 0, RZ0 + 0.03, 0], [ROOM.W, 0, RZ1 - 0.03, 0], [ROOM.D, RX0 + 0.03, 0, Math.PI / 2], [ROOM.D, RX1 - 0.03, 0, Math.PI / 2]].forEach(([l, x, z, ry]) => { const b = box(l, 0.02, 0.02, cyan, x, ROOM.TOP - 0.06, z); b.rotation.y = ry; scene.add(b); });
   [-3, 3].forEach(x => {
@@ -1814,13 +1848,21 @@ function deckWalk(x, z, done) {
 // up the stair, then on to a spot on the deck if one was tapped; or across the deck and down
 function climbUp(to) { walkToSpot(FOOT.x, FOOT.z); if (auto) auto.done = () => climb(1, to ? () => deckWalk(to.x, to.z) : null); }
 function climbDown(then) { deckWalk(HEAD.x, HEAD.z, () => climb(-1, then)); }
-function climb(dir, then) { stand(); auto = null; gaze = null; marker.visible = false; me.stair = { dir, t: 0, then, moved: false }; $('fade').classList.add('on'); }
-// through the stairwell: a step toward the door as the room goes dark, then out of the other door, facing the room
+function climb(dir, then) {
+  stand(); auto = null; gaze = null; marker.visible = false;
+  const pts = (dir > 0 ? STAIR_PATH : [...STAIR_PATH].reverse()).map(([x, z, y]) => ({ x, z, y }));
+  me.stair = { dir, pts, i: 0, from: { x: me.x, z: me.z, y: me.h }, d: 0, then };
+}
+// up (or down) the stairs at a walking pace, turning at the landing, looking where you are going
 function stairTick(dt) {
-  const st = me.stair, k = 1 - Math.exp(-dt * 6); st.t += dt;
-  if (!st.moved) { me.z += (RZ0 + 0.45 - me.z) * k; me.yaw += wrap(0 - me.yaw) * k; }
-  if (st.t > 0.45 && !st.moved) { st.moved = true; me.lv = st.dir > 0 ? 1 : 0; me.h = me.lv * DECK.y; me.x = STAIRDOOR.x; me.z = RZ0 + 0.75; me.yaw = Math.PI; me.pitch = -0.06; $('fade').classList.remove('on'); }
-  if (st.t > 0.8) { me.stair = null; if (st.then) st.then(); }
+  const st = me.stair, k = 1 - Math.exp(-dt * 6);
+  let a = st.i === 0 ? st.from : st.pts[st.i - 1], b = st.pts[st.i];
+  let len = Math.hypot(b.x - a.x, b.z - a.z) || 1e-4; st.d += dt * 1.5;
+  while (st.d >= len) { st.d -= len; st.i++; if (st.i >= st.pts.length) { const e = st.pts[st.pts.length - 1]; me.x = e.x; me.z = e.z; me.h = e.y; me.lv = st.dir > 0 ? 1 : 0; me.stair = null; if (st.then) st.then(); return; } a = st.pts[st.i - 1]; b = st.pts[st.i]; len = Math.hypot(b.x - a.x, b.z - a.z) || 1e-4; }
+  const L = Math.hypot(b.x - a.x, b.z - a.z) || 1e-4, u = Math.min(1, st.d / L);
+  me.x = a.x + (b.x - a.x) * u; me.z = a.z + (b.z - a.z) * u; me.h = a.y + (b.y - a.y) * u;
+  me.yaw += wrap(Math.atan2(-(b.x - a.x), -(b.z - a.z)) - me.yaw) * k;
+  me.pitch += ((b.y > a.y + 0.01 ? 0.16 : b.y < a.y - 0.01 ? -0.3 : -0.06) - me.pitch) * k;
 }
 // a ring on the floor where you are headed
 const marker = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 40), new THREE.MeshBasicMaterial({ color: '#f4f1ea', transparent: true, opacity: 0.6, depthWrite: false }));
