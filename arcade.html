@@ -846,7 +846,9 @@ const MACHINES = [
 ];
 // how wide each kind stands, for spacing them along the wall
 // ---- the room: a black hall with machines along three walls and a table in the middle ----
-const ROOM = { W: 12, D: 10, H: 3.2 };
+const ROOM = { W: 12, D: 10, H: 3.2, TOP: 6.4 };     // H: the old ceiling line, where the lamps hang to; TOP: the ceiling, raised for the mezzanine
+// the mezzanine: a deck right across the back wall, 3 m deep, its floor at the old ceiling height
+const DECK = { y: 3.2, under: 2.95, z1: -2.0 };
 const RX0 = -ROOM.W / 2, RX1 = ROOM.W / 2, RZ0 = -ROOM.D / 2, RZ1 = ROOM.D / 2;
 // where each machine stands: x, z, and which way it faces (0 faces the entrance)
 const PLACE = {
@@ -877,9 +879,9 @@ floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
 {
   const wall = mat({ color: '#0e0e11', roughness: 0.95, envMapIntensity: 0.2 }), lid = mat({ color: '#050506', roughness: 1, envMapIntensity: 0 });
   const add = (w, h, m, x, y, z, ry, rx = 0) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(x, y, z); p.rotation.set(rx, ry, 0); p.receiveShadow = true; scene.add(p); };
-  add(ROOM.W, ROOM.H, wall, 0, ROOM.H / 2, RZ0, 0); add(ROOM.W, ROOM.H, wall, 0, ROOM.H / 2, RZ1, Math.PI);
-  add(ROOM.D, ROOM.H, wall, RX0, ROOM.H / 2, 0, Math.PI / 2); add(ROOM.D, ROOM.H, wall, RX1, ROOM.H / 2, 0, -Math.PI / 2);
-  add(ROOM.W, ROOM.D, lid, 0, ROOM.H, 0, 0, Math.PI / 2);
+  add(ROOM.W, ROOM.TOP, wall, 0, ROOM.TOP / 2, RZ0, 0); add(ROOM.W, ROOM.TOP, wall, 0, ROOM.TOP / 2, RZ1, Math.PI);
+  add(ROOM.D, ROOM.TOP, wall, RX0, ROOM.TOP / 2, 0, Math.PI / 2); add(ROOM.D, ROOM.TOP, wall, RX1, ROOM.TOP / 2, 0, -Math.PI / 2);
+  add(ROOM.W, ROOM.D, lid, 0, ROOM.TOP, 0, 0, Math.PI / 2);
   // a dark skirting board round the floor
   const skirt = mat({ color: '#1a1a1e', roughness: 0.6 });
   [[ROOM.W, 0, RZ0 + 0.01, 0], [ROOM.W, 0, RZ1 - 0.01, 0], [ROOM.D, RX0 + 0.01, 0, Math.PI / 2], [ROOM.D, RX1 - 0.01, 0, Math.PI / 2]].forEach(([l, x, z, ry]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(l, 0.08, 0.02), skirt); b.position.set(x, 0.04, z); b.rotation.y = ry; scene.add(b); });
@@ -906,7 +908,7 @@ MACHINES.forEach((m, i) => {
   // a pendant lamp over the machine (the cockpit has its planets instead)
   if (m.kind !== 'cockpit' && m.kind !== 'wall') {
     const at = toWorld(m, 0, ROOM.H, m.kind === 'cocktail' ? 0 : Math.min(bb.max.z, 0.9) + 0.25);
-    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.45), mat({ color: '#222', roughness: 0.5 })); cord.position.set(at.x, ROOM.H - 0.225, at.z); scene.add(cord);
+    const ct = at.z < DECK.z1 + 0.1 ? DECK.under : ROOM.TOP, cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, ct - (ROOM.H - 0.45)), mat({ color: '#222', roughness: 0.5 })); cord.position.set(at.x, (ct + ROOM.H - 0.45) / 2, at.z); scene.add(cord);
     const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.14, 24, 1, true), mat({ color: '#1c1c20', roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide })); shade.position.set(at.x, ROOM.H - 0.5, at.z); scene.add(shade);
     const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.13, 24), new THREE.MeshBasicMaterial({ color: '#fff1dc' })); bulb.rotation.x = Math.PI / 2; bulb.position.set(at.x, ROOM.H - 0.565, at.z); scene.add(bulb);
     m.lamp = new THREE.Vector3(at.x, ROOM.H - 0.6, at.z);
@@ -924,8 +926,8 @@ const hung = [];
     const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.75, emissive: '#ffffff', emissiveIntensity: 0.04 }));
     m.position.set(px, py, pz); m.castShadow = true; m.userData.machine = ck.i; grp.add(m);
     if (ring) { const rg = new THREE.Mesh(new THREE.RingGeometry(r * 1.45, r * 1.95, 40, 1), new THREE.MeshStandardMaterial({ color: '#bcd8fa', emissive: '#8aa8d0', emissiveIntensity: 0.45, side: THREE.DoubleSide, transparent: true, opacity: 0.85, flatShading: true })); rg.rotation.x = Math.PI / 2 - 0.35; rg.userData.machine = ck.i; m.add(rg); }
-    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, ROOM.H - py - r), new THREE.MeshStandardMaterial({ color: '#555', metalness: 0.8, roughness: 0.4 }));
-    wire.position.set(px, (ROOM.H + py + r) / 2, pz); grp.add(wire);
+    const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.0015, 0.0015, ROOM.TOP - py - r), new THREE.MeshStandardMaterial({ color: '#555', metalness: 0.8, roughness: 0.4 }));
+    wire.position.set(px, (ROOM.TOP + py + r) / 2, pz); grp.add(wire);
     hung.push(m);
   };
   // in the cockpit's own frame: across, up, out from the wall
@@ -1239,6 +1241,64 @@ const atMachine = (key, across, out) => { const m = MACHINES.find(m => m.key ===
   neonSign(0.62, 0.68, '#b98cff', (g2, w, h, ink) => { g2.translate(0, h * 0.01); tulip(g2, w, h * 0.97, ink); }, new THREE.Vector3(RX1 - 0.03, 2.38, z0 + 0.3), -Math.PI / 2);
 }
 const SOLIDS = [...MACHINES, ...PROPS];
+
+// ---- the mezzanine: a deck across the back wall at the old ceiling height, glass railing along its edge,
+// slim steel posts under it, and a spiral stair out in the room to climb up by ----
+const SPIRAL = { x: 2.6, z: -1.0, r: 0.85, rp: 0.55, turns: 1.5, steps: 20 };
+const A_TOP = -Math.PI / 2, A_BOT = A_TOP - SPIRAL.turns * Math.PI * 2;
+// a point on the line you walk up the stair, t from 0 at the foot to 1 at the top
+const stairAt = t => { const a = A_BOT + (A_TOP - A_BOT) * t; return { x: SPIRAL.x + SPIRAL.rp * Math.cos(a), z: SPIRAL.z + SPIRAL.rp * Math.sin(a), y: DECK.y * t, a }; };
+const FOOT = { x: SPIRAL.x, z: SPIRAL.z + SPIRAL.r + 0.32 }, HEAD = { x: SPIRAL.x, z: DECK.z1 - 0.42 };
+const POSTS = [-5, -3, -1, 1, 3.6, 5].map(x => ({ x, z: DECK.z1 - 0.07, r: 0.07 }));
+const CIRCLES = [{ x: SPIRAL.x, z: SPIRAL.z, r: SPIRAL.r }, ...POSTS];
+{
+  const steel = mat({ color: '#2a2c32', roughness: 0.4, metalness: 0.8 }), dark = mat({ color: '#121216', roughness: 0.7, metalness: 0.3 });
+  const deckFloor = mat({ color: '#1a1a1f', roughness: 0.85, metalness: 0.2 }), cyan = new THREE.MeshBasicMaterial({ color: '#3fb8d8', toneMapped: false });
+  const tag = (m, k) => { m.userData[k] = true; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+  const box = (w, h, d, mt, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); b.position.set(x, y, z); return b; };
+  const depth = DECK.z1 - RZ0, slab = DECK.y - DECK.under;
+  // the deck: a dark slab, a steel fascia along its front with a neon line in it, the floor on top
+  tag(box(ROOM.W, slab, depth, dark, 0, DECK.under + slab / 2, (RZ0 + DECK.z1) / 2), 'deck');
+  tag(box(ROOM.W, 0.012, depth, deckFloor, 0, DECK.y + 0.006, (RZ0 + DECK.z1) / 2), 'deck');
+  tag(box(ROOM.W, slab + 0.04, 0.05, steel, 0, DECK.under + slab / 2, DECK.z1 + 0.025), 'deck');
+  scene.add(box(ROOM.W, 0.025, 0.012, cyan, 0, DECK.under + 0.06, DECK.z1 + 0.056));
+  // posts down to the floor
+  POSTS.forEach(p => { const c = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, DECK.under, 16), steel); c.position.set(p.x, DECK.under / 2, p.z); c.castShadow = true; scene.add(c); });
+  // the railing: glass panels between steel uprights, a steel top rail, an opening where the stair arrives
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#9fd8ea', transparent: true, opacity: 0.14, roughness: 0.05, metalness: 0, depthWrite: false });
+  const gap = [SPIRAL.x - 0.5, SPIRAL.x + 0.5], RH = 1.02;
+  [[RX0, gap[0]], [gap[1], RX1]].forEach(([x0, x1]) => {
+    const w = x1 - x0, cx = (x0 + x1) / 2;
+    const pane = box(w, RH - 0.1, 0.012, glass, cx, DECK.y + (RH - 0.1) / 2 + 0.04, DECK.z1 + 0.02); pane.userData.passTap = true; scene.add(pane);
+    tag(box(w, 0.045, 0.06, steel, cx, DECK.y + RH, DECK.z1 + 0.02), 'deck');
+    for (let x = x0 + 0.02; x <= x1 + 0.001; x += Math.min(1.5, w)) tag(box(0.04, RH, 0.04, steel, Math.min(x, x1 - 0.02), DECK.y + RH / 2, DECK.z1 + 0.02), 'deck');
+  });
+  // the stair: a centre column, wedge treads turning one and a half times, a rail spiralling up the outside
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, DECK.y + RH, 20), steel); col.position.set(SPIRAL.x, (DECK.y + RH) / 2, SPIRAL.z); tag(col, 'stair');
+  const tread = mat({ color: '#2e3036', roughness: 0.55, metalness: 0.7 });
+  for (let k = 0; k < SPIRAL.steps; k++) {
+    const t0 = k / SPIRAL.steps, t1 = (k + 1) / SPIRAL.steps, a0 = A_BOT + (A_TOP - A_BOT) * t0, a1 = A_BOT + (A_TOP - A_BOT) * (t1 + 0.02);
+    const sh = new THREE.Shape(); sh.moveTo(Math.cos(a0) * 0.07, Math.sin(a0) * 0.07);
+    for (let q = 0; q <= 8; q++) { const a = a0 + (a1 - a0) * q / 8; sh.lineTo(Math.cos(a) * SPIRAL.r, Math.sin(a) * SPIRAL.r); }
+    sh.lineTo(Math.cos(a1) * 0.07, Math.sin(a1) * 0.07);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.045, bevelEnabled: false }); g.rotateX(Math.PI / 2);
+    const m = new THREE.Mesh(g, tread); m.position.set(SPIRAL.x, DECK.y * t1, SPIRAL.z); tag(m, 'stair');
+    const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, RH - 0.1, 8), steel); const am = (a0 + a1) / 2;
+    bal.position.set(SPIRAL.x + Math.cos(am) * (SPIRAL.r - 0.04), DECK.y * t1 + (RH - 0.1) / 2, SPIRAL.z + Math.sin(am) * (SPIRAL.r - 0.04)); scene.add(bal);
+  }
+  const railPts = []; for (let q = 0; q <= 120; q++) { const t = q / 120, a = A_BOT + (A_TOP - A_BOT) * t; railPts.push(new THREE.Vector3(SPIRAL.x + Math.cos(a) * (SPIRAL.r - 0.04), DECK.y * t + RH, SPIRAL.z + Math.sin(a) * (SPIRAL.r - 0.04))); }
+  tag(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 240, 0.022, 8), steel), 'stair');
+  // a small landing joining the top of the stair to the deck
+  tag(box(1.0, slab, SPIRAL.z - SPIRAL.rp - DECK.z1 + 0.25, dark, SPIRAL.x, DECK.under + slab / 2, (DECK.z1 + SPIRAL.z - SPIRAL.rp + 0.25) / 2), 'deck');
+  // the high part of the room: a second neon line round the top of the walls, and lamps over the deck
+  [[ROOM.W, 0, RZ0 + 0.03, 0], [ROOM.W, 0, RZ1 - 0.03, 0], [ROOM.D, RX0 + 0.03, 0, Math.PI / 2], [ROOM.D, RX1 - 0.03, 0, Math.PI / 2]].forEach(([l, x, z, ry]) => { const b = box(l, 0.02, 0.02, cyan, x, ROOM.TOP - 0.06, z); b.rotation.y = ry; scene.add(b); });
+  [-3, 3].forEach(x => {
+    const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, ROOM.TOP - 5.7), mat({ color: '#222' })); cord.position.set(x, (ROOM.TOP + 5.7) / 2, -3.5); scene.add(cord);
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.18, 24, 1, true), mat({ color: '#1c1c20', roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide })); shade.position.set(x, 5.62, -3.5); scene.add(shade);
+    const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), new THREE.MeshBasicMaterial({ color: '#fff1dc' })); bulb.rotation.x = Math.PI / 2; bulb.position.set(x, 5.535, -3.5); scene.add(bulb);
+    const l = new THREE.PointLight('#ffe8cc', 3.2, 7, 1.6); l.position.set(x, 5.3, -3.5); scene.add(l);
+  });
+}
 // ---- people: low-polygon figures in the manner of the first 3D console adventures ----
 // Few polygons, but smooth-shaded and rounded: a big head with tall dark eyes, hair with some volume, a short tapered
 // body, thin upper arms into forearms that swell toward the wrist, mitt hands, trousers flaring over big boots.
@@ -1627,7 +1687,7 @@ const spill = new THREE.PointLight('#ffffff', 0, 1.0, 2); scene.add(spill);
 // ---- you: a camera at eye height that walks and looks ----
 const EYE = 1.55, R = 0.3, SPEED = 1.7;
 const cam = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 40); cam.rotation.order = 'YXZ';
-const me = { x: 0, z: RZ1 - 1.0, yaw: 0, pitch: -0.06 };
+const me = { x: 0, z: RZ1 - 1.0, yaw: 0, pitch: -0.06, lv: 0, h: 0, stair: null };   // lv: 0 on the floor, 1 up on the deck; h: how high your feet are
 // a field of view about 75 degrees across, whatever the shape of the screen
 function fit() { const a = innerWidth / innerHeight; cam.aspect = a; cam.fov = Math.max(50, Math.min(88, 2 * Math.atan(Math.tan(37.5 * Math.PI / 180) / a) * 180 / Math.PI)); cam.updateProjectionMatrix(); }
 fit();
@@ -1639,7 +1699,11 @@ addEventListener('resize', () => { r.setSize(innerWidth, innerHeight); comp.setS
 function faceTo(p, from = { x: me.x, z: me.z }, h = EYE) { const dx = p.x - from.x, dz = p.z - from.z; return { yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(p.y - h, Math.hypot(dx, dz)) }; }
 // keep out of walls and machines: push a circle out of each footprint
 function collide() {
+  // up on the deck there is only its edge to keep inside
+  if (me.lv === 1) { me.x = Math.max(RX0 + R, Math.min(RX1 - R, me.x)); me.z = Math.max(RZ0 + R, Math.min(DECK.z1 - R, me.z)); return; }
   me.x = Math.max(RX0 + R, Math.min(RX1 - R, me.x)); me.z = Math.max(RZ0 + R, Math.min(RZ1 - R, me.z));
+  // round things: the stair and the posts under the deck
+  for (const c of CIRCLES) { const dx = me.x - c.x, dz = me.z - c.z, d = Math.hypot(dx, dz), gap = c.r + R; if (d < gap) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; me.x = c.x + ux * gap; me.z = c.z + uz * gap; } }
   // other people: keep a step apart from each of them
   const keepOff = (x, z, gap) => { const dx = me.x - x, dz = me.z - z, d = Math.hypot(dx, dz); if (d < gap) { const ux = d > 1e-4 ? dx / d : 1, uz = d > 1e-4 ? dz / d : 0; me.x = x + ux * gap; me.z = z + uz * gap; } };
   if (typeof FRIEND !== 'undefined' && FRIEND) keepOff(FRIEND.x, FRIEND.z, 0.62);
@@ -1721,7 +1785,7 @@ function findFocus() {
 // shortest way, then straightened wherever you can see along it
 const CELL = 0.2, GW = Math.round(ROOM.W / CELL), GD = Math.round(ROOM.D / CELL);
 const inFoot = (m, x, z, pad) => { const dx = x - m.group.position.x, dz = z - m.group.position.z, c = Math.cos(m.ry), s = Math.sin(m.ry), lx = dx * c - dz * s, lz = dx * s + dz * c, f = m.foot; return lx > f.x0 - pad && lx < f.x1 + pad && lz > f.z0 - pad && lz < f.z1 + pad; };
-const clear = (x, z, pad = R + 0.04) => x > RX0 + pad && x < RX1 - pad && z > RZ0 + pad && z < RZ1 - pad && !SOLIDS.some(m => inFoot(m, x, z, pad));
+const clear = (x, z, pad = R + 0.04) => x > RX0 + pad && x < RX1 - pad && z > RZ0 + pad && z < RZ1 - pad && !SOLIDS.some(m => inFoot(m, x, z, pad)) && !CIRCLES.some(c => Math.hypot(x - c.x, z - c.z) < c.r + pad);
 const blocked = new Uint8Array(GW * GD);
 for (let j = 0; j < GD; j++) for (let i = 0; i < GW; i++) blocked[j * GW + i] = clear(RX0 + (i + 0.5) * CELL, RZ0 + (j + 0.5) * CELL) ? 0 : 1;
 const sees = (a, b) => { const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.08); for (let k = 1; k < n; k++) { const t = k / n; if (!clear(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, R)) return false; } return true; };
@@ -1750,12 +1814,42 @@ function route(x, z, from = { x: me.x, z: me.z }) {
   while (k < pts.length) { let far = k; for (let q = pts.length - 1; q > k; q--) if (sees(at, pts[q])) { far = q; break; } out.push(pts[far]); at = pts[far]; k = far + 1; }
   return out;
 }
-function walkTo(m) { stand(); gaze = null; leaving = false; auto = { m, x: m.stand.x, z: m.stand.z, path: route(m.stand.x, m.stand.z), ...faceTo(m.screenAt, { x: m.stand.x, z: m.stand.z }), best: Infinity, stuck: 0 }; marker.visible = false; }
+function walkTo(m) { if (me.lv === 1 || me.stair) { if (!me.stair) climbDown(() => walkTo(m)); return; } stand(); gaze = null; leaving = false; auto = { m, x: m.stand.x, z: m.stand.z, path: route(m.stand.x, m.stand.z), ...faceTo(m.screenAt, { x: m.stand.x, z: m.stand.z }), best: Infinity, stuck: 0 }; marker.visible = false; }
 function walkToSpot(x, z) {
+  if (me.lv === 1 || me.stair) { if (!me.stair) climbDown(() => walkToSpot(x, z)); return; }
   stand(); gaze = null;
   x = Math.max(RX0 + R, Math.min(RX1 - R, x)); z = Math.max(RZ0 + R, Math.min(RZ1 - R, z));
   auto = { m: null, x, z, path: route(x, z), yaw: Math.atan2(-(x - me.x), -(z - me.z)), pitch: -0.06, best: Infinity, stuck: 0 };
   marker.position.set(x, 0.005, z); marker.visible = true; marker.material.opacity = 0.6;
+}
+// on the deck: walk straight to a spot on it
+function deckWalk(x, z, done) {
+  x = Math.max(RX0 + R, Math.min(RX1 - R, x)); z = Math.max(RZ0 + R, Math.min(DECK.z1 - R, z));
+  auto = { m: null, x, z, path: [{ x, z }], yaw: Math.hypot(x - me.x, z - me.z) > 0.05 ? Math.atan2(-(x - me.x), -(z - me.z)) : me.yaw, pitch: -0.06, best: Infinity, stuck: 0, done };
+  marker.position.set(x, DECK.y + 0.02, z); marker.visible = !done;
+}
+// up the stair, then on to a spot on the deck if one was tapped; or across the deck and down
+function climbUp(to) { walkToSpot(FOOT.x, FOOT.z); if (auto) auto.done = () => climb(1, to ? () => deckWalk(to.x, to.z) : null); }
+function climbDown(then) { deckWalk(HEAD.x, HEAD.z, () => climb(-1, then)); }
+function climb(dir, then) { stand(); auto = null; gaze = null; marker.visible = false; me.stair = { dir, t: dir > 0 ? 0 : 1, phase: 'in', k: 0, from: { x: me.x, z: me.z }, then }; }
+// one step of the climb: onto the stair, round and up (or down) it, then off onto the deck or the floor
+function stairTick(dt) {
+  const st = me.stair, k = 1 - Math.exp(-dt * 6); let look;
+  if (st.phase === 'in') {
+    st.k = Math.min(1, st.k + dt * 2.2); const p = stairAt(st.t), e = ease(st.k);
+    me.x = st.from.x + (p.x - st.from.x) * e; me.z = st.from.z + (p.z - st.from.z) * e; me.h = st.dir > 0 ? 0 : DECK.y;
+    look = { x: p.x - st.from.x, z: p.z - st.from.z }; if (st.k >= 1) st.phase = 'go';
+  } else if (st.phase === 'go') {
+    st.t = Math.max(0, Math.min(1, st.t + st.dir * dt * 1.45 / 6.1)); const p = stairAt(st.t);
+    me.x = p.x; me.z = p.z; me.h = p.y; look = { x: -Math.sin(p.a) * st.dir, z: Math.cos(p.a) * st.dir };
+    if ((st.dir > 0 && st.t >= 1) || (st.dir < 0 && st.t <= 0)) { st.phase = 'out'; st.k = 0; st.from = { x: me.x, z: me.z }; }
+  } else {
+    st.k = Math.min(1, st.k + dt * 2.2); const to = st.dir > 0 ? HEAD : FOOT, e = ease(st.k);
+    me.x = st.from.x + (to.x - st.from.x) * e; me.z = st.from.z + (to.z - st.from.z) * e; look = { x: to.x - st.from.x, z: to.z - st.from.z };
+    if (st.k >= 1) { me.lv = st.dir > 0 ? 1 : 0; me.h = me.lv * DECK.y; me.stair = null; if (st.then) st.then(); return; }
+  }
+  if (Math.hypot(look.x, look.z) > 1e-4) me.yaw += wrap(Math.atan2(-look.x, -look.z) - me.yaw) * k;
+  me.pitch += ((st.phase === 'go' ? (st.dir > 0 ? 0.15 : -0.32) : -0.06) - me.pitch) * k;
 }
 // a ring on the floor where you are headed
 const marker = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 40), new THREE.MeshBasicMaterial({ color: '#f4f1ea', transparent: true, opacity: 0.6, depthWrite: false }));
@@ -2247,11 +2341,18 @@ function release(e) {
   const t = taps.get(e.pointerId); taps.delete(e.pointerId);
   if (!t || e.type !== 'pointerup' || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 10 || performance.now() - t.t > 400) return;
   ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, cam);
-  const hit = ray.intersectObjects(scene.children, true).find(h => h.object !== marker && h.object.visible && !(RIFLE.on && h.object.userData.etGun));
+  const hit = ray.intersectObjects(scene.children, true).find(h => h.object !== marker && h.object.visible && !h.object.userData.passTap && !(RIFLE.on && h.object.userData.etGun));
   // holding the Ear Training rifle, every tap is a shot
   if (RIFLE.on) { fireRifle(hit); return; }
   if (hit && hit.object.userData.etGun) { pickUpRifle(); return; }
-  if (!hit) return; const i = hit.object.userData.machine;
+  if (!hit || me.stair) return;
+  const ud = hit.object.userData;
+  if (ud.deck || ud.stair) { if (me.lv === 1) { if (ud.stair) climbDown(); else deckWalk(hit.point.x, hit.point.z); } else climbUp(ud.deck ? hit.point : null); return; }
+  if (me.lv === 1) { climbDown(() => act(hit)); return; }
+  act(hit);
+}
+function act(hit) {
+  const i = hit.object.userData.machine;
   if (i === undefined) { if (hit.object.userData.npc) { chat(hit.object.userData.npc); return; } if (hit.object.userData.drink) { sip(); return; } if (hit.object.userData.seat !== undefined) { sit(hit.object.userData.seat); return; } if (hit.object.userData.tv) { TV.tune(); return; } if (hit.object.userData.door) { if (Math.hypot(me.x - DOOR.x, me.z - RZ1) < 1.3) exitArcade(); else { walkTo(DOOR); leaving = true; } return; } if (hit.object.userData.bar) { if (focus === 'bar') openMenu(); else walkTo(BAR); return; } walkToSpot(hit.point.x, hit.point.z); return; }
   if (i === focus) play(i); else walkTo(MACHINES[i]);
 }
@@ -2291,6 +2392,7 @@ function frame(now) {
   if (gameOpen) { linkTick(dt); requestAnimationFrame(frame); return; }
   if (!going) {
     // walking: keys and the pad give a move forward and to the side, and a turn
+    if (me.stair) stairTick(dt); else {
     let f = 0, sd = 0, turn = 0;
     if (keys.has('w') || keys.has('arrowup')) f += 1; if (keys.has('s') || keys.has('arrowdown')) f -= 1;
     if (keys.has('a')) sd -= 1; if (keys.has('d')) sd += 1;
@@ -2314,19 +2416,26 @@ function frame(now) {
       collide();
       // give up if something is in the way and you have stopped getting closer
       if (d < auto.best - 0.02) { auto.best = d; auto.stuck = 0; } else auto.stuck += dt;
-      if ((d < 0.03 && Math.abs(wrap(auto.yaw - me.yaw)) < 0.01) || auto.stuck > 0.8) { const was = auto.m; auto = null; marker.visible = false; if (leaving && was === DOOR) exitArcade(); }
+      if ((d < 0.03 && Math.abs(wrap(auto.yaw - me.yaw)) < 0.01) || auto.stuck > 0.8 || (auto && auto.done && d < 0.05)) { const was = auto.m, done = auto.done, near = d < 0.4; auto = null; marker.visible = false; if (leaving && was === DOOR) exitArcade(); if (done && near) done(); }
     } else if (seat) {
       // settle onto the stool facing the bar; after that you are free to look about
       const k = 1 - Math.exp(-dt * 5); me.x += (seat.x - 0.04 - me.x) * k; me.z += (seat.z - me.z) * k; seat.t += dt;
       if (seat.t < 1.1 && !gaze) { me.yaw += wrap(-Math.PI / 2 - me.yaw) * k; me.pitch += (-0.12 - me.pitch) * k; }
     } else collide();
+    // walk into the foot of the stair, or to the top of it, and you go up or down
+    if (!auto && !seat && f > 0) {
+      const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
+      if (me.lv === 0 && Math.hypot(me.x - FOOT.x, me.z - FOOT.z) < 0.35 && (SPIRAL.x - me.x) * fx + (SPIRAL.z - me.z) * fz > 0.3) climb(1);
+      else if (me.lv === 1 && Math.hypot(me.x - HEAD.x, me.z - HEAD.z) < 0.35 && fz > 0.5) climb(-1);
+    }
+    }
     if (marker.visible && !auto) marker.visible = false;
     // turning to look at a drink just served, and leaning in toward it
     if (gaze) { const t = faceTo(gaze, undefined, eye), k = 1 - Math.exp(-dt * 3); me.yaw += wrap(t.yaw - me.yaw) * k; me.pitch += (Math.max(-0.65, t.pitch) - me.pitch) * k; }
     lean += ((gaze ? (seat ? 0.1 : 0.62) : 0) - lean) * (1 - Math.exp(-dt * 3));
     eye += ((seat ? 1.24 : EYE) - eye) * (1 - Math.exp(-dt * 5));
-    cam.position.set(me.x - Math.sin(me.yaw) * lean, eye - lean * 0.45, me.z - Math.cos(me.yaw) * lean); cam.rotation.set(me.pitch, me.yaw, 0);
-    showFocus(seat ? -1 : findFocus());
+    cam.position.set(me.x - Math.sin(me.yaw) * lean, me.h + eye - lean * 0.45, me.z - Math.cos(me.yaw) * lean); cam.rotation.set(me.pitch, me.yaw, 0);
+    showFocus(seat || me.lv === 1 || me.stair ? -1 : findFocus());
   } else {
     if (going.door) {
       // turn to the door and step up to it; it swings open on soft light; walk on through as the room fades away
@@ -2394,7 +2503,7 @@ requestAnimationFrame(frame);
 // opened from an invite: choose how you look, then join
 { const h = location.hash; if (h.startsWith('#join=')) { const code = h.slice(6); history.replaceState(null, '', location.pathname + location.search); pickLook(() => prepJoin(code)); } }
 window.arcadeReady = true;
-window.arcadeDebug = { serve, get gameOpen() { return gameOpen; }, get link() { return link; }, get friend() { return FRIEND; }, onLinkMessage, startGreet, cam, me, MACHINES, walkTo, person, PEOPLE, scene, NPC, spawn, play, exitArcade, npcAt(key, side = 0, cut = 0, colr = '#ff3fa4') { const m = MACHINES.find(m => m.key === key), fig = person(colr, cut); scene.add(fig.g); const n = { fig, x: 0, z: 0, y: 0, yaw: 0, t: 0, stay: 999 }; NPC.push(n); (m.occ = m.occ || []).push(n); sendTo(n, m, side); const w = n.path[n.path.length - 1]; n.x = w.x; n.z = w.z; n.path = [w]; return n; } };
+window.arcadeDebug = { climbUp, climbDown, serve, get gameOpen() { return gameOpen; }, get link() { return link; }, get friend() { return FRIEND; }, onLinkMessage, startGreet, cam, me, MACHINES, walkTo, person, PEOPLE, scene, NPC, spawn, play, exitArcade, npcAt(key, side = 0, cut = 0, colr = '#ff3fa4') { const m = MACHINES.find(m => m.key === key), fig = person(colr, cut); scene.add(fig.g); const n = { fig, x: 0, z: 0, y: 0, yaw: 0, t: 0, stay: 999 }; NPC.push(n); (m.occ = m.occ || []).push(n); sendTo(n, m, side); const w = n.path[n.path.length - 1]; n.x = w.x; n.z = w.z; n.path = [w]; return n; } };
 </script>
 </body>
 </html>
