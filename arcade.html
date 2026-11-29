@@ -1280,18 +1280,19 @@ const CIRCLES = [];
   });
   // the stairwell: dark walls, a wall between the two flights, solid steps with a lit nosing on each
   const wallM = mat({ color: '#141418', roughness: 0.9 }), stepM = mat({ color: '#26272c', roughness: 0.6, metalness: 0.4 });
-  const W = SW.x1 - SW.x0, Dp = RZ0 - SW.z0, cx = (SW.x0 + SW.x1) / 2, cz = (SW.z0 + RZ0) / 2;
-  tag(box(W, 0.02, Dp, stepM, cx, -0.01, cz), 'stair');                              // floor
+  // everything in the stairwell stops a little short of the back wall, so nothing shares its surface and flickers through it
+  const NEAR = RZ0 - 0.03, W = SW.x1 - SW.x0, Dp = NEAR - SW.z0, cx = (SW.x0 + SW.x1) / 2, cz = (SW.z0 + NEAR) / 2;
+  tag(box(W, 0.02, Dp + 0.03, stepM, cx, -0.012, cz + 0.015), 'stair');              // floor, running under the doorway
   tag(box(W, 0.02, Dp, wallM, cx, SW.top, cz), 'stair');                             // ceiling
   tag(box(W, SW.top, 0.04, wallM, cx, SW.top / 2, SW.z0 - 0.02), 'stair');            // back
   tag(box(0.04, SW.top, Dp, wallM, SW.x0 - 0.02, SW.top / 2, cz), 'stair');           // left
   tag(box(0.04, SW.top, Dp, wallM, SW.x1 + 0.02, SW.top / 2, cz), 'stair');           // right
   tag(box(2.5, SW.top, 0.08, wallM, -3.35, SW.top / 2, SW.zm), 'stair');              // between the flights
-  const lane = RZ0 - SW.zm;
+  const lane = NEAR - SW.zm;
   for (let k = 0; k < 10; k++) {
     const t = (k + 1) * 0.16;
-    tag(box(0.25, t, lane, stepM, -4.6 + k * 0.25 + 0.125, t / 2, (SW.zm + RZ0) / 2), 'stair');                // first flight, near lane, going right
-    scene.add(box(0.03, 0.012, lane - 0.04, cyan, -4.6 + k * 0.25 + 0.235, t + 0.006, (SW.zm + RZ0) / 2));
+    tag(box(0.25, t, lane, stepM, -4.6 + k * 0.25 + 0.125, t / 2, (SW.zm + NEAR) / 2), 'stair');                // first flight, near lane, going right
+    scene.add(box(0.03, 0.012, lane - 0.04, cyan, -4.6 + k * 0.25 + 0.235, t + 0.006, (SW.zm + NEAR) / 2));
     const t2 = 1.6 + (k + 1) * 0.16;
     tag(box(0.25, t2, lane, stepM, -2.1 - k * 0.25 - 0.125, t2 / 2, (SW.z0 + SW.zm) / 2), 'stair');           // second flight, far lane, coming back
     scene.add(box(0.03, 0.012, lane - 0.04, cyan, -2.1 - k * 0.25 - 0.235, t2 + 0.006, (SW.z0 + SW.zm) / 2));
@@ -2361,7 +2362,12 @@ function release(e) {
   if (!hit || me.stair) return;
   const ud = hit.object.userData;
   if (ud.deck || ud.stair) { if (me.lv === 1) { if (ud.stair && hit.point.y > DECK.y) climbDown(); else deckWalk(hit.point.x, hit.point.z); } else climbUp(ud.deck ? hit.point : null); return; }
-  if (me.lv === 1) { climbDown(() => act(hit)); return; }
+  if (me.lv === 1) {
+    // from the deck, a tap on the floor below walks you to that spot along the deck; a game, the bar or a person down there takes you down to them
+    const special = ud.machine !== undefined || ud.npc || ud.bar || ud.door || ud.seat !== undefined || ud.tv || ud.drink;
+    if (!special) { deckWalk(hit.point.x, hit.point.z); return; }
+    climbDown(() => act(hit)); return;
+  }
   act(hit);
 }
 function act(hit) {
