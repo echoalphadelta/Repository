@@ -848,7 +848,7 @@ const MACHINES = [
 // ---- the room: a black hall with machines along three walls and a table in the middle ----
 const ROOM = { W: 12, D: 10, H: 3.2, TOP: 6.4 };     // H: the old ceiling line, where the lamps hang to; TOP: the ceiling, raised for the mezzanine
 // the mezzanine: a deck right across the back wall, 3 m deep, its floor at the old ceiling height
-const DECK = { y: 3.2, under: 2.95, z1: -2.0 };
+const DECK = { y: 3.2, under: 3.06, z1: -2.0 };
 const RX0 = -ROOM.W / 2, RX1 = ROOM.W / 2, RZ0 = -ROOM.D / 2, RZ1 = ROOM.D / 2;
 // where each machine stands: x, z, and which way it faces (0 faces the entrance)
 const PLACE = {
@@ -1242,54 +1242,37 @@ const atMachine = (key, across, out) => { const m = MACHINES.find(m => m.key ===
 }
 const SOLIDS = [...MACHINES, ...PROPS];
 
-// ---- the mezzanine: a deck across the back wall at the old ceiling height, glass railing along its edge,
-// slim steel posts under it, and a spiral stair out in the room to climb up by ----
-const SPIRAL = { x: 2.6, z: -1.0, r: 0.85, rp: 0.55, turns: 1.5, steps: 20 };
-const A_TOP = -Math.PI / 2, A_BOT = A_TOP - SPIRAL.turns * Math.PI * 2;
-// a point on the line you walk up the stair, t from 0 at the foot to 1 at the top
-const stairAt = t => { const a = A_BOT + (A_TOP - A_BOT) * t; return { x: SPIRAL.x + SPIRAL.rp * Math.cos(a), z: SPIRAL.z + SPIRAL.rp * Math.sin(a), y: DECK.y * t, a }; };
-const FOOT = { x: SPIRAL.x, z: SPIRAL.z + SPIRAL.r + 0.32 }, HEAD = { x: SPIRAL.x, z: DECK.z1 - 0.42 };
-const POSTS = [-5, -3, -1, 1, 3.6, 5].map(x => ({ x, z: DECK.z1 - 0.07, r: 0.07 }));
-const CIRCLES = [{ x: SPIRAL.x, z: SPIRAL.z, r: SPIRAL.r }, ...POSTS];
+// ---- the mezzanine: a deck across the back wall at the old ceiling height, hung off the wall with nothing
+// underneath it, a glass railing along its edge. A stairwell door in the back corner under it leads up to a
+// matching door on the deck, so the stairs take no room on the floor ----
+const STAIRDOOR = { x: -5.2, w: 0.9, h: 2.05 };
+const FOOT = { x: STAIRDOOR.x, z: RZ0 + 0.75 }, HEAD = { x: STAIRDOOR.x, z: RZ0 + 0.75 };
+const CIRCLES = [];
 {
   const steel = mat({ color: '#2a2c32', roughness: 0.4, metalness: 0.8 }), dark = mat({ color: '#121216', roughness: 0.7, metalness: 0.3 });
   const deckFloor = mat({ color: '#1a1a1f', roughness: 0.85, metalness: 0.2 }), cyan = new THREE.MeshBasicMaterial({ color: '#3fb8d8', toneMapped: false });
-  const tag = (m, k) => { m.userData[k] = true; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+  const tag = (m, k) => { if (k) m.userData[k] = true; m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
   const box = (w, h, d, mt, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); b.position.set(x, y, z); return b; };
   const depth = DECK.z1 - RZ0, slab = DECK.y - DECK.under;
-  // the deck: a dark slab, a steel fascia along its front with a neon line in it, the floor on top
+  // the deck: a thin dark slab, a slim steel edge with a neon line in it, the floor on top
   tag(box(ROOM.W, slab, depth, dark, 0, DECK.under + slab / 2, (RZ0 + DECK.z1) / 2), 'deck');
   tag(box(ROOM.W, 0.012, depth, deckFloor, 0, DECK.y + 0.006, (RZ0 + DECK.z1) / 2), 'deck');
-  tag(box(ROOM.W, slab + 0.04, 0.05, steel, 0, DECK.under + slab / 2, DECK.z1 + 0.025), 'deck');
-  scene.add(box(ROOM.W, 0.025, 0.012, cyan, 0, DECK.under + 0.06, DECK.z1 + 0.056));
-  // posts down to the floor
-  POSTS.forEach(p => { const c = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r, DECK.under, 16), steel); c.position.set(p.x, DECK.under / 2, p.z); c.castShadow = true; scene.add(c); });
-  // the railing: glass panels between steel uprights, a steel top rail, an opening where the stair arrives
-  const glass = new THREE.MeshPhysicalMaterial({ color: '#9fd8ea', transparent: true, opacity: 0.14, roughness: 0.05, metalness: 0, depthWrite: false });
-  const gap = [SPIRAL.x - 0.5, SPIRAL.x + 0.5], RH = 1.02;
-  [[RX0, gap[0]], [gap[1], RX1]].forEach(([x0, x1]) => {
-    const w = x1 - x0, cx = (x0 + x1) / 2;
-    const pane = box(w, RH - 0.1, 0.012, glass, cx, DECK.y + (RH - 0.1) / 2 + 0.04, DECK.z1 + 0.02); pane.userData.passTap = true; scene.add(pane);
-    tag(box(w, 0.045, 0.06, steel, cx, DECK.y + RH, DECK.z1 + 0.02), 'deck');
-    for (let x = x0 + 0.02; x <= x1 + 0.001; x += Math.min(1.5, w)) tag(box(0.04, RH, 0.04, steel, Math.min(x, x1 - 0.02), DECK.y + RH / 2, DECK.z1 + 0.02), 'deck');
+  tag(box(ROOM.W, slab + 0.02, 0.04, steel, 0, DECK.under + slab / 2, DECK.z1 + 0.02), 'deck');
+  scene.add(box(ROOM.W, 0.02, 0.012, cyan, 0, DECK.under + slab / 2, DECK.z1 + 0.046));
+  // the railing: glass panels between steel uprights, a steel top rail
+  const glass = new THREE.MeshPhysicalMaterial({ color: '#9fd8ea', transparent: true, opacity: 0.14, roughness: 0.05, metalness: 0, depthWrite: false }), RH = 1.02;
+  const pane = box(ROOM.W, RH - 0.1, 0.012, glass, 0, DECK.y + (RH - 0.1) / 2 + 0.04, DECK.z1 + 0.02); pane.userData.passTap = true; scene.add(pane);
+  tag(box(ROOM.W, 0.045, 0.06, steel, 0, DECK.y + RH, DECK.z1 + 0.02), 'deck');
+  for (let x = RX0 + 0.02; x <= RX1; x += 1.5) tag(box(0.04, RH, 0.04, steel, Math.min(x, RX1 - 0.02), DECK.y + RH / 2, DECK.z1 + 0.02), 'deck');
+  // the two stairwell doors, one above the other: dark steel in a steel frame, a neon word over each
+  const leaf = mat({ color: '#1c1d22', roughness: 0.5, metalness: 0.6 }), handle = mat({ color: '#9a9ca4', roughness: 0.3, metalness: 0.9 });
+  [[0, 'UP'], [DECK.y, 'DOWN']].forEach(([y0, word]) => {
+    const z = RZ0 + 0.012, { x, w, h } = STAIRDOOR;
+    [[0.05, h + 0.05, -w / 2 - 0.025, (h + 0.05) / 2], [0.05, h + 0.05, w / 2 + 0.025, (h + 0.05) / 2], [w + 0.1, 0.05, 0, h + 0.025]].forEach(([bw, bh, bx, by]) => tag(box(bw, bh, 0.05, steel, x + bx, y0 + by, z + 0.025), 'stair'));
+    tag(box(w, h, 0.03, leaf, x, y0 + h / 2, z + 0.015), 'stair');
+    tag(box(0.035, 0.18, 0.04, handle, x + w * 0.36, y0 + 1.0, z + 0.045), 'stair');
+    neonSign(word === 'UP' ? 0.36 : 0.62, 0.2, '#3fe8ff', (g2, ww, hh) => tubeText(word, "italic 800 112px 'Kanit'", ww / 2, hh / 2)(g2), new THREE.Vector3(x, y0 + h + 0.24, RZ0 + 0.03), 0);
   });
-  // the stair: a centre column, wedge treads turning one and a half times, a rail spiralling up the outside
-  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, DECK.y + RH, 20), steel); col.position.set(SPIRAL.x, (DECK.y + RH) / 2, SPIRAL.z); tag(col, 'stair');
-  const tread = mat({ color: '#2e3036', roughness: 0.55, metalness: 0.7 });
-  for (let k = 0; k < SPIRAL.steps; k++) {
-    const t0 = k / SPIRAL.steps, t1 = (k + 1) / SPIRAL.steps, a0 = A_BOT + (A_TOP - A_BOT) * t0, a1 = A_BOT + (A_TOP - A_BOT) * (t1 + 0.02);
-    const sh = new THREE.Shape(); sh.moveTo(Math.cos(a0) * 0.07, Math.sin(a0) * 0.07);
-    for (let q = 0; q <= 8; q++) { const a = a0 + (a1 - a0) * q / 8; sh.lineTo(Math.cos(a) * SPIRAL.r, Math.sin(a) * SPIRAL.r); }
-    sh.lineTo(Math.cos(a1) * 0.07, Math.sin(a1) * 0.07);
-    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.045, bevelEnabled: false }); g.rotateX(Math.PI / 2);
-    const m = new THREE.Mesh(g, tread); m.position.set(SPIRAL.x, DECK.y * t1, SPIRAL.z); tag(m, 'stair');
-    const bal = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, RH - 0.1, 8), steel); const am = (a0 + a1) / 2;
-    bal.position.set(SPIRAL.x + Math.cos(am) * (SPIRAL.r - 0.04), DECK.y * t1 + (RH - 0.1) / 2, SPIRAL.z + Math.sin(am) * (SPIRAL.r - 0.04)); scene.add(bal);
-  }
-  const railPts = []; for (let q = 0; q <= 120; q++) { const t = q / 120, a = A_BOT + (A_TOP - A_BOT) * t; railPts.push(new THREE.Vector3(SPIRAL.x + Math.cos(a) * (SPIRAL.r - 0.04), DECK.y * t + RH, SPIRAL.z + Math.sin(a) * (SPIRAL.r - 0.04))); }
-  tag(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 240, 0.022, 8), steel), 'stair');
-  // a small landing joining the top of the stair to the deck
-  tag(box(1.0, slab, SPIRAL.z - SPIRAL.rp - DECK.z1 + 0.25, dark, SPIRAL.x, DECK.under + slab / 2, (DECK.z1 + SPIRAL.z - SPIRAL.rp + 0.25) / 2), 'deck');
   // the high part of the room: a second neon line round the top of the walls, and lamps over the deck
   [[ROOM.W, 0, RZ0 + 0.03, 0], [ROOM.W, 0, RZ1 - 0.03, 0], [ROOM.D, RX0 + 0.03, 0, Math.PI / 2], [ROOM.D, RX1 - 0.03, 0, Math.PI / 2]].forEach(([l, x, z, ry]) => { const b = box(l, 0.02, 0.02, cyan, x, ROOM.TOP - 0.06, z); b.rotation.y = ry; scene.add(b); });
   [-3, 3].forEach(x => {
@@ -1831,25 +1814,13 @@ function deckWalk(x, z, done) {
 // up the stair, then on to a spot on the deck if one was tapped; or across the deck and down
 function climbUp(to) { walkToSpot(FOOT.x, FOOT.z); if (auto) auto.done = () => climb(1, to ? () => deckWalk(to.x, to.z) : null); }
 function climbDown(then) { deckWalk(HEAD.x, HEAD.z, () => climb(-1, then)); }
-function climb(dir, then) { stand(); auto = null; gaze = null; marker.visible = false; me.stair = { dir, t: dir > 0 ? 0 : 1, phase: 'in', k: 0, from: { x: me.x, z: me.z }, then }; }
-// one step of the climb: onto the stair, round and up (or down) it, then off onto the deck or the floor
+function climb(dir, then) { stand(); auto = null; gaze = null; marker.visible = false; me.stair = { dir, t: 0, then, moved: false }; $('fade').classList.add('on'); }
+// through the stairwell: a step toward the door as the room goes dark, then out of the other door, facing the room
 function stairTick(dt) {
-  const st = me.stair, k = 1 - Math.exp(-dt * 6); let look;
-  if (st.phase === 'in') {
-    st.k = Math.min(1, st.k + dt * 2.2); const p = stairAt(st.t), e = ease(st.k);
-    me.x = st.from.x + (p.x - st.from.x) * e; me.z = st.from.z + (p.z - st.from.z) * e; me.h = st.dir > 0 ? 0 : DECK.y;
-    look = { x: p.x - st.from.x, z: p.z - st.from.z }; if (st.k >= 1) st.phase = 'go';
-  } else if (st.phase === 'go') {
-    st.t = Math.max(0, Math.min(1, st.t + st.dir * dt * 1.45 / 6.1)); const p = stairAt(st.t);
-    me.x = p.x; me.z = p.z; me.h = p.y; look = { x: -Math.sin(p.a) * st.dir, z: Math.cos(p.a) * st.dir };
-    if ((st.dir > 0 && st.t >= 1) || (st.dir < 0 && st.t <= 0)) { st.phase = 'out'; st.k = 0; st.from = { x: me.x, z: me.z }; }
-  } else {
-    st.k = Math.min(1, st.k + dt * 2.2); const to = st.dir > 0 ? HEAD : FOOT, e = ease(st.k);
-    me.x = st.from.x + (to.x - st.from.x) * e; me.z = st.from.z + (to.z - st.from.z) * e; look = { x: to.x - st.from.x, z: to.z - st.from.z };
-    if (st.k >= 1) { me.lv = st.dir > 0 ? 1 : 0; me.h = me.lv * DECK.y; me.stair = null; if (st.then) st.then(); return; }
-  }
-  if (Math.hypot(look.x, look.z) > 1e-4) me.yaw += wrap(Math.atan2(-look.x, -look.z) - me.yaw) * k;
-  me.pitch += ((st.phase === 'go' ? (st.dir > 0 ? 0.15 : -0.32) : -0.06) - me.pitch) * k;
+  const st = me.stair, k = 1 - Math.exp(-dt * 6); st.t += dt;
+  if (!st.moved) { me.z += (RZ0 + 0.45 - me.z) * k; me.yaw += wrap(0 - me.yaw) * k; }
+  if (st.t > 0.45 && !st.moved) { st.moved = true; me.lv = st.dir > 0 ? 1 : 0; me.h = me.lv * DECK.y; me.x = STAIRDOOR.x; me.z = RZ0 + 0.75; me.yaw = Math.PI; me.pitch = -0.06; $('fade').classList.remove('on'); }
+  if (st.t > 0.8) { me.stair = null; if (st.then) st.then(); }
 }
 // a ring on the floor where you are headed
 const marker = new THREE.Mesh(new THREE.RingGeometry(0.16, 0.2, 40), new THREE.MeshBasicMaterial({ color: '#f4f1ea', transparent: true, opacity: 0.6, depthWrite: false }));
@@ -2347,7 +2318,7 @@ function release(e) {
   if (hit && hit.object.userData.etGun) { pickUpRifle(); return; }
   if (!hit || me.stair) return;
   const ud = hit.object.userData;
-  if (ud.deck || ud.stair) { if (me.lv === 1) { if (ud.stair) climbDown(); else deckWalk(hit.point.x, hit.point.z); } else climbUp(ud.deck ? hit.point : null); return; }
+  if (ud.deck || ud.stair) { if (me.lv === 1) { if (ud.stair && hit.point.y > DECK.y) climbDown(); else deckWalk(hit.point.x, hit.point.z); } else climbUp(ud.deck ? hit.point : null); return; }
   if (me.lv === 1) { climbDown(() => act(hit)); return; }
   act(hit);
 }
@@ -2422,11 +2393,10 @@ function frame(now) {
       const k = 1 - Math.exp(-dt * 5); me.x += (seat.x - 0.04 - me.x) * k; me.z += (seat.z - me.z) * k; seat.t += dt;
       if (seat.t < 1.1 && !gaze) { me.yaw += wrap(-Math.PI / 2 - me.yaw) * k; me.pitch += (-0.12 - me.pitch) * k; }
     } else collide();
-    // walk into the foot of the stair, or to the top of it, and you go up or down
+    // walk into the stairwell door, below or on the deck, and you go up or down
     if (!auto && !seat && f > 0) {
-      const fx = -Math.sin(me.yaw), fz = -Math.cos(me.yaw);
-      if (me.lv === 0 && Math.hypot(me.x - FOOT.x, me.z - FOOT.z) < 0.35 && (SPIRAL.x - me.x) * fx + (SPIRAL.z - me.z) * fz > 0.3) climb(1);
-      else if (me.lv === 1 && Math.hypot(me.x - HEAD.x, me.z - HEAD.z) < 0.35 && fz > 0.5) climb(-1);
+      const fz = -Math.cos(me.yaw);
+      if (Math.hypot(me.x - FOOT.x, me.z - FOOT.z) < 0.4 && fz < -0.5) climb(me.lv === 0 ? 1 : -1);
     }
     }
     if (marker.visible && !auto) marker.visible = false;
