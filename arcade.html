@@ -1276,7 +1276,12 @@ const CIRCLES = [];
   [0, DECK.y].forEach(y0 => {
     const { x, w, h } = STAIRDOOR, z = RZ0;
     [[0.06, h + 0.06, -w / 2 - 0.03, (h + 0.06) / 2], [0.06, h + 0.06, w / 2 + 0.03, (h + 0.06) / 2], [w + 0.12, 0.06, 0, h + 0.03]].forEach(([bw, bh, bx, by]) => tag(box(bw, bh, 0.16, steel, x + bx, y0 + by, z), 'stair'));
-    neonSign(0.7, 0.24, '#3fe8ff', (g2, ww, hh) => tubeText('Stairs', "italic 800 112px 'Kanit'", ww / 2, hh / 2)(g2), new THREE.Vector3(x, y0 + h + 0.26, RZ0 + 0.03), 0);
+    // a small dark steel sign over the doorway, STAIRS lettered on it and softly lit, standing clear of the frame
+    { const c2 = canvas(640, 160), g2 = c2.getContext('2d'); g2.fillStyle = '#16171b'; g2.fillRect(0, 0, 640, 160);
+      g2.strokeStyle = 'rgba(160,200,215,0.35)'; g2.lineWidth = 4; g2.strokeRect(10, 10, 620, 140);
+      g2.fillStyle = '#bfe6f0'; g2.font = "78px 'Zen Dots'"; g2.textAlign = 'center'; g2.textBaseline = 'middle'; if (g2.letterSpacing !== undefined) g2.letterSpacing = '10px'; g2.fillText('STAIRS', 325, 84);
+      const t2 = tex(c2), face = new THREE.MeshStandardMaterial({ map: t2, emissive: '#ffffff', emissiveMap: t2, emissiveIntensity: 0.35, roughness: 0.6, metalness: 0.3 });
+      const sg = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.16, 0.03), [steel, steel, steel, steel, face, steel]); sg.position.set(x, y0 + h + 0.2, RZ0 + 0.1); tag(sg, 'stair'); }
   });
   // the stairwell: dark walls, a wall between the two flights, solid steps with a lit nosing on each
   const wallM = mat({ color: '#141418', roughness: 0.9 }), stepM = mat({ color: '#26272c', roughness: 0.6, metalness: 0.4 });
@@ -1310,12 +1315,214 @@ const CIRCLES = [];
   const box = (w, h, d, mt, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); b.position.set(x, y, z); return b; };
   // the high part of the room: a second neon line round the top of the walls, and lamps over the deck
   [[ROOM.W, 0, RZ0 + 0.03, 0], [ROOM.W, 0, RZ1 - 0.03, 0], [ROOM.D, RX0 + 0.03, 0, Math.PI / 2], [ROOM.D, RX1 - 0.03, 0, Math.PI / 2]].forEach(([l, x, z, ry]) => { const b = box(l, 0.02, 0.02, cyan, x, ROOM.TOP - 0.06, z); b.rotation.y = ry; scene.add(b); });
-  [-3, 3].forEach(x => {
+  [-3.5, 0.5].forEach(x => {
     const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, ROOM.TOP - 5.7), mat({ color: '#222' })); cord.position.set(x, (ROOM.TOP + 5.7) / 2, -3.5); scene.add(cord);
     const shade = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.18, 24, 1, true), mat({ color: '#1c1c20', roughness: 0.5, metalness: 0.6, side: THREE.DoubleSide })); shade.position.set(x, 5.62, -3.5); scene.add(shade);
     const bulb = new THREE.Mesh(new THREE.CircleGeometry(0.18, 24), new THREE.MeshBasicMaterial({ color: '#fff1dc' })); bulb.rotation.x = Math.PI / 2; bulb.position.set(x, 5.535, -3.5); scene.add(bulb);
     const l = new THREE.PointLight('#ffe8cc', 3.2, 7, 1.6); l.position.set(x, 5.3, -3.5); scene.add(l);
   });
+}
+
+// ---- Chord Hoops, at the right-hand end of the mezzanine: real basketballs, three hoops on the wall in the shapes'
+// colours (Echo blue, Alpha red, Delta green), and an LED board showing a chord grip and its name. Shoot for the hoop
+// of the shape the grip is ----
+const HOOPS = (() => {
+  // the shapes, the same way the main site works them out: string 0 is the low E
+  const TUNING = [4, 9, 2, 7, 11, 4], NAMES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+  const QI = { major: [0, 4, 7], minor: [0, 3, 7], '7': [0, 4, 7, 10], Maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10] };
+  const SYM = { major: '', minor: 'm', '7': '7', Maj7: 'maj7', m7: 'm7' };
+  const TONE = { 0: 'root', 3: 'minor-third', 4: 'third', 7: 'fifth', 10: 'seventh', 11: 'maj7' };
+  const findFrets = (s, n) => { const r = []; for (let f = 0; f <= 12; f++) if ((TUNING[s] + f) % 12 === n) r.push(f); return r; };
+  function shapeNotes(shapeName, quality, root) {
+    const r = root % 12, intervals = QI[quality];
+    const { anchor, strings, win } = { echo: { anchor: 0, strings: [0, 1, 2, 3, 4, 5], win: 2 }, alpha: { anchor: 1, strings: [1, 2, 3, 4, 5], win: 2 }, delta: { anchor: 2, strings: [2, 3, 4, 5], win: 3 } }[shapeName];
+    const anchorFret = findFrets(anchor, r)[0], upper = { echo: [3, 4, 5], alpha: [3, 4, 5], delta: [5] }[shapeName], dots = [];
+    strings.forEach(s => { for (let fo = 0; fo <= win; fo++) { let f = anchorFret + fo; if (f > 12) f -= 12;
+      const at = (TUNING[s] + f) % 12;
+      intervals.forEach(iv => { if (at !== (r + iv) % 12) return;
+        const isThird = iv === 4 || iv === 3; if (shapeName === 'delta' && isThird && s !== 5) return;
+        if (quality === '7' && iv === 0 && upper.includes(s) && s !== anchor && fo > 0) return;
+        if (shapeName === 'echo' && quality === 'Maj7' && iv === 11) return;
+        dots.push({ s, fret: f, t: TONE[iv], root: iv === 0 }); }); } });
+    if (shapeName === 'echo' && quality === 'Maj7') { const tn = (r + 11) % 12; for (let f = 0; f <= 12; f++) if ((TUNING[5] + f) % 12 === tn) { dots.push({ s: 5, fret: f, t: 'maj7' }); break; } }
+    const pr = ['seventh', 'maj7', 'fifth', 'minor-third', 'third', 'root'], by = {};
+    dots.forEach(d => (by[d.s] = by[d.s] || []).push(d));
+    return Object.values(by).map(g => g.length === 1 ? g[0] : g[0].s === anchor ? (g.find(d => d.root) || g[0]) : g.sort((a, b) => pr.indexOf(a.t) - pr.indexOf(b.t))[0]);
+  }
+  // ---- where it all sits ----
+  const Y = DECK.y, HX = RX1 - 0.3, HY = Y + 1.95, RIM = 0.23, BR = 0.12, LANE = { x0: 2.55, x1: RX1 - 0.07, z0: RZ0 + 0.12, z1: DECK.z1 - 0.12 };
+  const SHAPES = [{ key: 'echo', name: 'ECHO', colr: '#4a9eff', z: -4.2 }, { key: 'alpha', name: 'ALPHA', colr: '#ff4a4a', z: -3.5 }, { key: 'delta', name: 'DELTA', colr: '#4aff7a', z: -2.8 }];
+  const BIN = { x0: 2.0, top: Y + 0.44 }, STAND = { x: 1.72, z: -3.5 }, ramp = x => Y + 0.03 + Math.max(0, Math.min(1, (x - LANE.x0) / (LANE.x1 - LANE.x0))) * 0.3;
+  const g = new THREE.Group(); scene.add(g);
+  const add = (geo, m, x, y, z, tagIt = true) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; if (tagIt) o.userData.hoops = true; g.add(o); return o; };
+  const steel = mat({ color: '#2a2c32', roughness: 0.4, metalness: 0.8 });
+  // the lane: a dark rubber floor running up to the wall, a white line down each side, a lip at your end where the balls come back to
+  { const c = canvas(512, 256), cg = c.getContext('2d'); cg.fillStyle = '#18191d'; cg.fillRect(0, 0, 512, 256); cg.fillStyle = '#d8d6d0'; cg.fillRect(0, 10, 512, 6); cg.fillRect(0, 240, 512, 6);
+    for (let i = 0; i < 3000; i++) { cg.fillStyle = `rgba(255,255,255,${Math.random() * 0.05})`; cg.fillRect(Math.random() * 512, Math.random() * 256, 2, 2); }
+    const L = LANE.x1 - LANE.x0, W = LANE.z1 - LANE.z0 + 0.24, floor = add(new THREE.BoxGeometry(Math.hypot(L, 0.3), 0.04, W), mat({ map: tex(c), roughness: 0.8 }), (LANE.x0 + LANE.x1) / 2, Y + 0.16, (LANE.z0 + LANE.z1) / 2);
+    floor.rotation.z = Math.atan2(0.3, L);
+    // the bin at your end: the lane runs off into it, steel sides, a rubber floor, a rail round the top
+    const cz = (LANE.z0 + LANE.z1) / 2, bx = (BIN.x0 + LANE.x0) / 2, bw = LANE.x0 - BIN.x0, bh = BIN.top - Y, binM = mat({ color: '#24262c', roughness: 0.5, metalness: 0.7 }), railM = mat({ color: '#d8d6d0', roughness: 0.35, metalness: 0.6 });
+    add(new THREE.BoxGeometry(bw, 0.03, W), mat({ color: '#141418', roughness: 0.9 }), bx, Y + 0.015, cz);
+    add(new THREE.BoxGeometry(0.04, bh, W + 0.08), binM, BIN.x0 - 0.02, Y + bh / 2, cz);
+    [LANE.z0 - 0.14, LANE.z1 + 0.14].forEach(z => add(new THREE.BoxGeometry(bw + 0.04, bh, 0.04), binM, bx - 0.02, Y + bh / 2, z));
+    add(new THREE.BoxGeometry(0.06, 0.035, W + 0.1), railM, BIN.x0 - 0.02, BIN.top, cz);
+    [LANE.z0 - 0.14, LANE.z1 + 0.14].forEach(z => add(new THREE.BoxGeometry(bw + 0.06, 0.035, 0.06), railM, bx - 0.02, BIN.top, z));
+    // under the ramp, a dark wedge down to the deck so it doesn't float
+    { const sh = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(L, 0), new THREE.Vector2(L, 0.31), new THREE.Vector2(0, 0.01)]);
+      const wg = new THREE.ExtrudeGeometry(sh, { depth: W - 0.02, bevelEnabled: false }); const wedge = add(wg, mat({ color: '#0e0e12', roughness: 0.9 }), LANE.x0, Y, LANE.z0 - 0.11, false); } }
+  // a net down the open side so balls stay on the deck
+  { const c = canvas(256, 256), cg = c.getContext('2d'); cg.strokeStyle = 'rgba(230,230,235,0.75)'; cg.lineWidth = 2;
+    for (let k = -256; k < 512; k += 22) { cg.beginPath(); cg.moveTo(k, 0); cg.lineTo(k + 256, 256); cg.stroke(); cg.beginPath(); cg.moveTo(k + 256, 0); cg.lineTo(k, 256); cg.stroke(); }
+    const t = tex(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(8, 6);
+    const net = add(new THREE.PlaneGeometry(LANE.x1 - LANE.x0 + 0.1, 2.9), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.9 }), (LANE.x0 + LANE.x1) / 2, Y + 1.45, DECK.z1 - 0.04, false);
+    net.castShadow = false; net.userData.passTap = true;
+    add(new THREE.BoxGeometry(LANE.x1 - LANE.x0 + 0.1, 0.03, 0.03), steel, (LANE.x0 + LANE.x1) / 2, Y + 2.9, DECK.z1 - 0.04); }
+  // the hoops: a clear backboard with a coloured border, a rim and a net in the shape's colour
+  const netTex = (() => { const c = canvas(128, 128), cg = c.getContext('2d'); cg.strokeStyle = '#fff'; cg.lineWidth = 3;
+    for (let k = -128; k < 256; k += 16) { cg.beginPath(); cg.moveTo(k, 0); cg.lineTo(k + 128, 128); cg.stroke(); cg.beginPath(); cg.moveTo(k + 128, 0); cg.lineTo(k, 128); cg.stroke(); }
+    const t = tex(c); t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); return t; })();
+  SHAPES.forEach(sh => {
+    const c = canvas(256, 228), cg = c.getContext('2d'); cg.strokeStyle = sh.colr; cg.lineWidth = 12; cg.strokeRect(6, 6, 244, 216); cg.lineWidth = 7; cg.strokeRect(84, 120, 88, 70);
+    const board = add(new THREE.PlaneGeometry(0.62, 0.55), new THREE.MeshStandardMaterial({ map: tex(c), transparent: true, roughness: 0.1, emissive: sh.colr, emissiveIntensity: 0.12 }), RX1 - 0.03, HY + 0.2, sh.z);
+    board.rotation.y = -Math.PI / 2;
+    const glass = add(new THREE.BoxGeometry(0.015, 0.55, 0.62), new THREE.MeshPhysicalMaterial({ color: '#cfe8f0', transparent: true, opacity: 0.18, roughness: 0.05 }), RX1 - 0.04, HY + 0.2, sh.z);
+    glass.castShadow = false;
+    const rimM = mat({ color: sh.colr, roughness: 0.35, metalness: 0.6, emissive: sh.colr, emissiveIntensity: 0.15 });
+    const rim = add(new THREE.TorusGeometry(RIM, 0.012, 10, 48), rimM, HX, HY, sh.z); rim.rotation.x = Math.PI / 2;
+    add(new THREE.BoxGeometry(RX1 - 0.04 - (HX + RIM), 0.02, 0.1), rimM, (RX1 - 0.04 + HX + RIM) / 2, HY - 0.01, sh.z);
+    const nt = netTex.clone(); nt.needsUpdate = true;
+    const net = add(new THREE.CylinderGeometry(RIM, 0.14, 0.38, 24, 1, true), new THREE.MeshStandardMaterial({ map: nt, color: sh.colr, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, roughness: 0.9 }), HX, HY - 0.19, sh.z);
+    net.castShadow = false; sh.net = net; sh.swish = 0;
+  });
+  // the LED board over the hoops: amber dots on black, a chord grip on a neck at the left, its name at the right
+  const LW = 168, LHh = 56, low = canvas(LW, LHh), lg = low.getContext('2d'), big = canvas(LW * 4, LHh * 4), bg = big.getContext('2d');
+  const ledTex = tex(big); ledTex.anisotropy = 4;
+  { const frame = add(new THREE.BoxGeometry(0.06, 0.62, 1.98), steel, RX1 - 0.04, Y + 2.84, -3.5);
+    const face = add(new THREE.PlaneGeometry(1.9, 0.54), new THREE.MeshBasicMaterial({ map: ledTex, toneMapped: false }), RX1 - 0.075, Y + 2.84, -3.5); face.rotation.y = -Math.PI / 2; }
+  const AMBER = [255, 176, 58];
+  function blit(tint) {
+    const px = lg.getImageData(0, 0, LW, LHh).data; bg.fillStyle = '#050403'; bg.fillRect(0, 0, LW * 4, LHh * 4);
+    for (let y = 0; y < LHh; y++) for (let x = 0; x < LW; x++) { const i = (y * LW + x) * 4, v = px[i + 3] / 255 * Math.max(px[i], px[i + 1], px[i + 2]) / 255;
+      const c = tint && v > 0.05 ? [px[i], px[i + 1], px[i + 2]] : AMBER, k = v > 0.12 ? 0.25 + 0.75 * v : 0.07;
+      bg.fillStyle = `rgb(${c[0] * k | 0},${c[1] * k | 0},${c[2] * k | 0})`; bg.beginPath(); bg.arc(x * 4 + 2, y * 4 + 2, 1.55, 0, 7); bg.fill(); }
+    ledTex.needsUpdate = true;
+  }
+  function ledText(t, x, y, px, colr = '#fff', align = 'center') { lg.font = `${px}px 'Press Start 2P'`; lg.textAlign = align; lg.textBaseline = 'middle'; lg.fillStyle = colr; lg.fillText(t, x, y); }
+  function showChord() {
+    lg.clearRect(0, 0, LW, LHh); lg.fillStyle = '#000'; lg.fillRect(0, 0, LW, LHh);
+    const notes = state.chord.notes, frets = notes.map(n => n.fret), lowF = Math.min(...frets), start = lowF <= 1 ? 1 : lowF, N = 4;
+    const nx0 = 12, nx1 = 92, sy0 = 8, sy1 = 48, fw = (nx1 - nx0) / N, sp = (sy1 - sy0) / 5;
+    lg.fillStyle = '#fff';
+    for (let s = 0; s < 6; s++) lg.fillRect(nx0, sy1 - s * sp, nx1 - nx0, 1);                         // strings, low E at the bottom
+    for (let f = 0; f <= N; f++) lg.fillRect(nx0 + f * fw, sy0, 1, sy1 - sy0 + 1);                    // frets
+    if (start === 1) lg.fillRect(nx0 - 1, sy0, 3, sy1 - sy0 + 1); else ledText(String(start), nx0 + fw / 2, sy1 + 6, 6);
+    notes.forEach(n => { const y = sy1 - n.s * sp;
+      if (n.fret === 0) { lg.strokeStyle = '#fff'; lg.lineWidth = 1; lg.beginPath(); lg.arc(nx0 - 6, y, 2.4, 0, 7); lg.stroke(); return; }
+      const x = nx0 + (n.fret - start + 0.5) * fw; lg.beginPath(); lg.arc(x, y, 3.2, 0, 7); lg.fill(); });
+    const sym = NAMES[state.chord.root] + SYM[state.chord.quality];
+    ledText(sym, 132, 24, sym.length > 4 ? 10 : 14); ledText(String(state.score), 160, 48, 6, '#fff', 'right');
+    blit(false);
+  }
+  function showWord(word, colr, sub) { lg.fillStyle = '#000'; lg.fillRect(0, 0, LW, LHh); ledText(word, LW / 2, sub ? 22 : 28, 16, colr); if (sub) ledText(sub, LW / 2, 44, 7, '#fff'); blit(true); }
+  // ---- the balls: real basketballs, a dozen of them ----
+  const ballTex = (() => { const c = canvas(512, 256), cg = c.getContext('2d'); cg.fillStyle = '#d4611f'; cg.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 9000; i++) { cg.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,190,140,0.1)'; cg.fillRect(Math.random() * 512, Math.random() * 256, 2, 2); }
+    cg.strokeStyle = '#1a0f0a'; cg.lineWidth = 5; [128, 384].forEach(x => { cg.beginPath(); cg.moveTo(x, 0); cg.lineTo(x, 256); cg.stroke(); });
+    cg.beginPath(); cg.moveTo(0, 128); cg.lineTo(512, 128); cg.stroke();
+    [0, 256].forEach(o => { cg.beginPath(); for (let x = 0; x <= 256; x += 4) { const y = 128 + Math.sin(x / 256 * Math.PI) * 92 * (o ? 1 : -1); x ? cg.lineTo(o + x, y) : cg.moveTo(o + x, y); } cg.stroke(); });
+    return tex(c); })();
+  const ballGeo = new THREE.SphereGeometry(BR, 28, 18), ballMat = new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.75 });
+  const BALLS = [];
+  for (let i = 0; i < 20; i++) { const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true; m.userData.hoops = true; g.add(m);
+    const row = Math.floor(i / 10), b = { m, p: new THREE.Vector3(BIN.x0 + BR + 0.04 + (row % 2) * 0.13, Y + BR + 0.03 + row * 0.2, LANE.z0 + BR + (i % 10) * 0.26 + (row % 2) * 0.12), v: new THREE.Vector3(), held: false, live: false, prevY: 0 }; m.position.copy(b.p); BALLS.push(b); }
+  // ---- sound ----
+  const ac = () => { try { startAC = startAC || new (window.AudioContext || window.webkitAudioContext)(); if (startAC.state === 'suspended') startAC.resume(); return startAC; } catch (e) { return null; } };
+  function tone(f, v, d, type = 'sine', at = 0) { const a = ac(); if (!a) return; const t = a.currentTime + at, o = a.createOscillator(), gn = a.createGain(); o.type = type; o.frequency.value = f;
+    gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(v, t + 0.005); gn.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(gn).connect(a.destination); o.start(t); o.stop(t + d + 0.05); }
+  function noise(d, f, v, type = 'bandpass') { const a = ac(); if (!a) return; const n = a.createBuffer(1, a.sampleRate * d, a.sampleRate), dd = n.getChannelData(0); for (let i = 0; i < dd.length; i++) dd[i] = Math.random() * 2 - 1;
+    const s = a.createBufferSource(), fl = a.createBiquadFilter(), gn = a.createGain(), t = a.currentTime; s.buffer = n; fl.type = type; fl.frequency.value = f; gn.gain.setValueAtTime(v, t); gn.gain.exponentialRampToValueAtTime(0.0001, t + d); s.connect(fl).connect(gn).connect(a.destination); s.start(t); }
+  const sfx = { bounce: v => { tone(95, Math.min(0.35, v * 0.08), 0.12); noise(0.05, 300, Math.min(0.2, v * 0.04), 'lowpass'); }, rim: () => { tone(1250, 0.07, 0.25, 'triangle'); tone(1880, 0.04, 0.18, 'triangle'); },
+    swish: () => noise(0.35, 2600, 0.12), good: () => { tone(880, 0.12, 0.25, 'square'); tone(1320, 0.12, 0.35, 'square', 0.1); }, bad: () => { tone(110, 0.2, 0.5, 'sawtooth'); tone(116, 0.16, 0.5, 'sawtooth'); },
+    throw: () => noise(0.12, 900, 0.08) };
+  // ---- the game ----
+  const state = { on: false, chord: null, score: 0, hand: null, wait: 0, startAt: null };
+  function newChord() { const shape = SHAPES[Math.floor(Math.random() * 3)], quality = ['major', 'minor', '7', 'Maj7', 'm7'][Math.floor(Math.random() * 5)], root = Math.floor(Math.random() * 12);
+    state.chord = { shape, quality, root, notes: shapeNotes(shape.key, quality, root) }; showChord(); }
+  newChord();
+  function takeBall() {
+    if (state.hand) return; const free = BALLS.filter(b => !b.held && !b.live && b.p.x < LANE.x0 + 0.2).sort((a, b) => Math.abs(a.p.z - STAND.z) - Math.abs(b.p.z - STAND.z));
+    if (free.length) { state.hand = free[0]; state.hand.held = true; }
+  }
+  function enter() { state.on = true; state.wait = 0; takeBall(); }
+  function leave() { state.on = false; if (state.hand) { state.hand.held = false; state.hand.v.set(0.3, 0, 0); state.hand = null; } }
+  // a swipe up throws: sideways picks the hoop, the length is how hard
+  function shoot(dx, dy) {
+    const b = state.hand; if (!b) return; state.hand = null; b.held = false; b.live = true; b.scored = false; b.prevY = b.p.y;
+    const aimZ = STAND.z + dx / (innerWidth * 0.2) * 0.7, near = SHAPES.reduce((a, s) => Math.abs(s.z - aimZ) < Math.abs(a.z - aimZ) ? s : a);
+    const tz = Math.abs(near.z - aimZ) < 0.4 ? near.z : aimZ;
+    let pw = dy / (innerHeight * 0.28); if (Math.abs(pw - 1) < 0.3) pw = 1;
+    const T = new THREE.Vector3(HX - 0.02, HY + 0.02, tz), P = b.p, d = Math.hypot(T.x - P.x, T.z - P.z), h = T.y - P.y, th = 0.95;
+    const v = Math.sqrt(9.8 * d * d / (2 * Math.cos(th) ** 2 * Math.max(0.2, d * Math.tan(th) - h))) * Math.max(0.72, Math.min(1.25, Math.pow(pw, 0.3)));
+    const hx = (T.x - P.x) / d, hz = (T.z - P.z) / d; b.v.set(hx * v * Math.cos(th), v * Math.sin(th), hz * v * Math.cos(th)); sfx.throw();
+    setTimeout(() => { if (state.on) takeBall(); }, 700);
+  }
+  function scored(b, sh) {
+    sh.swish = 1; sfx.swish();
+    if (state.wait > 0) return;
+    if (sh === state.chord.shape) { state.score++; sfx.good(); showWord('+1', '#ffb03a', String(state.score)); try { const best = +(localStorage.getItem('hoopsBest') || 0); if (state.score > best) localStorage.setItem('hoopsBest', state.score); } catch (e) {} }
+    else { sfx.bad(); showWord(state.chord.shape.name, state.chord.shape.colr, NAMES[state.chord.root] + SYM[state.chord.quality]); state.score = 0; }
+    state.wait = 1.4;
+  }
+  // ---- physics, a few small steps a frame ----
+  const tmp = new THREE.Vector3();
+  function step(dt) {
+    BALLS.forEach(b => {
+      if (b.held) return;
+      b.v.y -= 9.8 * dt;
+      const fl = ramp(b.p.x); if (b.p.y - BR <= fl + 0.002 && b.p.x > LANE.x0) b.v.x -= 0.85 * dt;   // down the slope toward you
+      b.prevY = b.p.y; b.p.addScaledVector(b.v, dt);
+      // the floor of the lane, the lip at your end, the walls, the side net, the ceiling
+      const f2 = b.p.x >= LANE.x0 ? ramp(b.p.x) : Y + 0.03;
+      if (b.p.y - BR < f2) { b.p.y = f2 + BR; if (b.v.y < -0.6) sfx.bounce(-b.v.y); b.v.y = -b.v.y * 0.55; b.v.x *= 0.985; b.v.z *= 0.97; if (Math.abs(b.v.y) < 0.25) { b.v.y = 0; b.live = false; } }
+      if (b.p.x - BR < BIN.x0 && b.p.y < BIN.top) { b.p.x = BIN.x0 + BR; b.v.x = Math.abs(b.v.x) * 0.3; }      // the front of the bin
+      if (b.p.x + BR > LANE.x1) { b.p.x = LANE.x1 - BR; if (b.v.x > 0.8) sfx.bounce(b.v.x * 0.6); b.v.x = -b.v.x * 0.6; }
+      if (b.p.z - BR < LANE.z0) { b.p.z = LANE.z0 + BR; b.v.z = Math.abs(b.v.z) * 0.5; }
+      if (b.p.z + BR > LANE.z1) { b.p.z = LANE.z1 - BR; b.v.z = -Math.abs(b.v.z) * 0.5; }
+      if (b.p.y + BR > ROOM.TOP) { b.p.y = ROOM.TOP - BR; b.v.y = -Math.abs(b.v.y) * 0.4; }
+      if (b.p.x < 1.4) { b.p.set(BIN.x0 + BR + 0.05, Y + 0.6, STAND.z); b.v.set(0.2, 0, 0); }        // never lost behind you
+      // the rims, and going down through them
+      SHAPES.forEach(sh => {
+        tmp.set(b.p.x - HX, 0, b.p.z - sh.z); const rd = tmp.length() || 1e-4; tmp.multiplyScalar(RIM / rd);
+        const q = new THREE.Vector3(HX + tmp.x, HY, sh.z + tmp.z), dv = b.p.clone().sub(q), dd = dv.length();
+        if (dd < BR + 0.012) { dv.divideScalar(dd || 1); b.p.copy(q).addScaledVector(dv, BR + 0.012); const vn = b.v.dot(dv); if (vn < 0) { b.v.addScaledVector(dv, -1.5 * vn); if (vn < -0.8) sfx.rim(); } }
+        if (b.live && !b.scored && b.prevY >= HY && b.p.y < HY && rd < RIM - 0.04) { b.scored = true; b.v.multiplyScalar(0.5); scored(b, sh); }
+      });
+    });
+    // balls push each other apart
+    for (let i = 0; i < BALLS.length; i++) for (let j = i + 1; j < BALLS.length; j++) {
+      const a = BALLS[i], c = BALLS[j]; if (a.held || c.held) continue; const dv = c.p.clone().sub(a.p), d = dv.length(); if (d >= 2 * BR || d < 1e-5) continue;
+      dv.divideScalar(d); const push = (2 * BR - d) / 2; a.p.addScaledVector(dv, -push); c.p.addScaledVector(dv, push);
+      const rel = c.v.clone().sub(a.v).dot(dv); if (rel < 0) { a.v.addScaledVector(dv, rel * 0.8); c.v.addScaledVector(dv, -rel * 0.8); }
+    }
+  }
+  const handAt = new THREE.Vector3(0.21, -0.27, -0.72);
+  WALL_TICKS.push(dt => {
+    for (let k = 0; k < 4; k++) step(dt / 4);
+    if (state.hand) { cam.updateMatrixWorld(); state.hand.p.copy(handAt).applyMatrix4(cam.matrixWorld); state.hand.v.set(0, 0, 0); }
+    BALLS.forEach(b => { b.m.position.copy(b.p); if (!b.held) { b.m.rotation.z -= b.v.x * dt / BR; b.m.rotation.x += b.v.z * dt / BR; } });
+    SHAPES.forEach(sh => { if (sh.swish > 0) { sh.swish = Math.max(0, sh.swish - dt * 2.5); sh.net.scale.set(1, 1 + Math.sin(sh.swish * 9) * 0.12 * sh.swish, 1); } });
+    if (state.wait > 0) { state.wait -= dt; if (state.wait <= 0) newChord(); }
+    if (state.on && !state.hand && !BALLS.some(b => b.live)) takeBall();
+  });
+  // a light over the lane
+  { const l = new THREE.PointLight('#ffe8cc', 3, 6, 1.6); l.position.set(4.2, Y + 2.9, -3.5); scene.add(l); }
+  return { state, STAND, enter, leave, shoot, get on() { return state.on; }, BALLS };
+})();
+function playHoops() {
+  // walk to the line, up the stairs first if need be, then pick up a ball
+  const go = () => deckWalk(HOOPS.STAND.x, HOOPS.STAND.z, () => { me.yaw = -Math.PI / 2; me.pitch = 0.16; HOOPS.enter(); });
+  if (me.lv === 1) go(); else if (!me.stair) climbUp(null, go);
 }
 // ---- people: low-polygon figures in the manner of the first 3D console adventures ----
 // Few polygons, but smooth-shaded and rounded: a big head with tall dark eyes, hair with some volume, a short tapered
@@ -1847,7 +2054,7 @@ function deckWalk(x, z, done) {
   marker.position.set(x, DECK.y + 0.02, z); marker.visible = !done;
 }
 // up the stair, then on to a spot on the deck if one was tapped; or across the deck and down
-function climbUp(to) { walkToSpot(FOOT.x, FOOT.z); if (auto) auto.done = () => climb(1, to ? () => deckWalk(to.x, to.z) : null); }
+function climbUp(to, then) { walkToSpot(FOOT.x, FOOT.z); if (auto) auto.done = () => climb(1, then || (to ? () => deckWalk(to.x, to.z) : null)); }
 function climbDown(then) { deckWalk(HEAD.x, HEAD.z, () => climb(-1, then)); }
 function climb(dir, then) {
   stand(); auto = null; gaze = null; marker.visible = false;
@@ -2334,6 +2541,7 @@ const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
 r.domElement.addEventListener('pointerdown', e => {
   r.domElement.setPointerCapture(e.pointerId);
   taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now() });
+  if (HOOPS.on) return;
   if (e.pointerType === 'touch' && e.clientX < innerWidth / 2 && pad.id === null) {
     Object.assign(pad, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
     joy.style.left = e.clientX + 'px'; joy.style.top = e.clientY + 'px'; knob.style.transform = 'translate(-50%,-50%)'; joy.classList.add('on');
@@ -2353,6 +2561,8 @@ function release(e) {
   if (e.pointerId === pad.id) { pad.id = null; pad.x = pad.y = 0; joy.classList.remove('on'); }
   if (e.pointerId === look.id) look.id = null;
   const t = taps.get(e.pointerId); taps.delete(e.pointerId);
+  // playing hoops: a swipe up throws; a plain tap leaves the line
+  if (HOOPS.on && t && e.type === 'pointerup') { const dy = t.y - e.clientY; if (dy > 30) { HOOPS.shoot(e.clientX - t.x, dy); return; } HOOPS.leave(); }
   if (!t || e.type !== 'pointerup' || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 10 || performance.now() - t.t > 400) return;
   ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, cam);
   const hit = ray.intersectObjects(scene.children, true).find(h => h.object !== marker && h.object.visible && !h.object.userData.passTap && !(RIFLE.on && h.object.userData.etGun));
@@ -2361,6 +2571,7 @@ function release(e) {
   if (hit && hit.object.userData.etGun) { pickUpRifle(); return; }
   if (!hit || me.stair) return;
   const ud = hit.object.userData;
+  if (ud.hoops) { playHoops(); return; }
   if (ud.deck || ud.stair) { if (me.lv === 1) { if (ud.stair && hit.point.y > DECK.y) climbDown(); else deckWalk(hit.point.x, hit.point.z); } else climbUp(ud.deck ? hit.point : null); return; }
   if (me.lv === 1) {
     // from the deck, a tap on the floor below walks you to that spot along the deck; a game, the bar or a person down there takes you down to them
@@ -2418,6 +2629,7 @@ function frame(now) {
     if (keys.has('arrowleft') || keys.has('q')) turn += 1; if (keys.has('arrowright') || keys.has('e')) turn -= 1;
     f -= pad.y; turn -= pad.x * 1.2;
     if (seat && (f || sd)) stand();
+    if (HOOPS.on) { if (f || sd) HOOPS.leave(); else { turn = 0; me.x = HOOPS.STAND.x; me.z = HOOPS.STAND.z; } }
     if (f || sd || turn) { auto = null; gaze = null; if (!moved) { moved = true; $('help').classList.add('off'); } }
     me.yaw += turn * 1.9 * dt;
     const len = Math.hypot(f, sd); if (len > 1) { f /= len; sd /= len; }
@@ -2521,7 +2733,7 @@ requestAnimationFrame(frame);
 // opened from an invite: choose how you look, then join
 { const h = location.hash; if (h.startsWith('#join=')) { const code = h.slice(6); history.replaceState(null, '', location.pathname + location.search); pickLook(() => prepJoin(code)); } }
 window.arcadeReady = true;
-window.arcadeDebug = { climbUp, climbDown, serve, get gameOpen() { return gameOpen; }, get link() { return link; }, get friend() { return FRIEND; }, onLinkMessage, startGreet, cam, me, MACHINES, walkTo, person, PEOPLE, scene, NPC, spawn, play, exitArcade, npcAt(key, side = 0, cut = 0, colr = '#ff3fa4') { const m = MACHINES.find(m => m.key === key), fig = person(colr, cut); scene.add(fig.g); const n = { fig, x: 0, z: 0, y: 0, yaw: 0, t: 0, stay: 999 }; NPC.push(n); (m.occ = m.occ || []).push(n); sendTo(n, m, side); const w = n.path[n.path.length - 1]; n.x = w.x; n.z = w.z; n.path = [w]; return n; } };
+window.arcadeDebug = { HOOPS, playHoops, climbUp, climbDown, serve, get gameOpen() { return gameOpen; }, get link() { return link; }, get friend() { return FRIEND; }, onLinkMessage, startGreet, cam, me, MACHINES, walkTo, person, PEOPLE, scene, NPC, spawn, play, exitArcade, npcAt(key, side = 0, cut = 0, colr = '#ff3fa4') { const m = MACHINES.find(m => m.key === key), fig = person(colr, cut); scene.add(fig.g); const n = { fig, x: 0, z: 0, y: 0, yaw: 0, t: 0, stay: 999 }; NPC.push(n); (m.occ = m.occ || []).push(n); sendTo(n, m, side); const w = n.path[n.path.length - 1]; n.x = w.x; n.z = w.z; n.path = [w]; return n; } };
 </script>
 </body>
 </html>
