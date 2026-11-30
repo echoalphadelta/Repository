@@ -1426,12 +1426,16 @@ const HOOPS = (() => {
   }
   function showWord(word, colr, sub) { lg.fillStyle = '#000'; lg.fillRect(0, 0, LW, LHh); ledText(word, LW / 2, sub ? 22 : 28, 16, colr); if (sub) ledText(sub, LW / 2, 44, 7, '#fff'); blit(true); }
   // ---- the balls: real basketballs, a dozen of them ----
-  const ballTex = (() => { const c = canvas(512, 256), cg = c.getContext('2d'); cg.fillStyle = '#d4611f'; cg.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 9000; i++) { cg.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.12)' : 'rgba(255,190,140,0.1)'; cg.fillRect(Math.random() * 512, Math.random() * 256, 2, 2); }
-    cg.strokeStyle = '#1a0f0a'; cg.lineWidth = 5; [128, 384].forEach(x => { cg.beginPath(); cg.moveTo(x, 0); cg.lineTo(x, 256); cg.stroke(); });
-    cg.beginPath(); cg.moveTo(0, 128); cg.lineTo(512, 128); cg.stroke();
-    [0, 256].forEach(o => { cg.beginPath(); for (let x = 0; x <= 256; x += 4) { const y = 128 + Math.sin(x / 256 * Math.PI) * 92 * (o ? 1 : -1); x ? cg.lineTo(o + x, y) : cg.moveTo(o + x, y); } cg.stroke(); });
-    return tex(c); })();
+  // a real ball's seams: two great circles at right angles, and two curved seams that each loop round one side,
+  // crossing the horizontal seam, like the halves of a tennis ball's seam. Worked out point by point on the sphere.
+  const ballTex = (() => { const W = 1024, H = 512, c = canvas(W, H), cg = c.getContext('2d'), im = cg.createImageData(W, H), d = im.data;
+    for (let r = 0; r < H; r++) { const th = Math.PI * (r + 0.5) / H, st = Math.sin(th), y = Math.cos(th);
+      for (let q = 0; q < W; q++) { const ph = 2 * Math.PI * (q + 0.5) / W, x = -Math.cos(ph) * st, z = Math.sin(ph) * st;
+        const seam = Math.min(Math.abs(y), Math.abs(z), Math.abs(Math.abs(x) - (0.62 + 0.3 * (z * z - y * y))) * 0.8);
+        const pebble = Math.random() < 0.5 ? 0.9 : 1.05, edge = Math.max(0, Math.min(1, (seam - 0.016) / 0.012)), i = (r * W + q) * 4;
+        const R0 = 214 * pebble, G0 = 98 * pebble, B0 = 40 * pebble;
+        d[i] = 22 + (R0 - 22) * edge; d[i + 1] = 14 + (G0 - 14) * edge; d[i + 2] = 10 + (B0 - 10) * edge; d[i + 3] = 255; } }
+    cg.putImageData(im, 0, 0); return tex(c); })();
   const ballGeo = new THREE.SphereGeometry(BR, 28, 18), ballMat = new THREE.MeshStandardMaterial({ map: ballTex, roughness: 0.75 });
   const BALLS = [];
   for (let i = 0; i < 20; i++) { const m = new THREE.Mesh(ballGeo, ballMat); m.castShadow = true; m.userData.hoops = true; g.add(m);
@@ -1517,7 +1521,27 @@ const HOOPS = (() => {
   });
   // a light over the lane
   { const l = new THREE.PointLight('#ffe8cc', 3, 6, 1.6); l.position.set(4.2, Y + 2.9, -3.5); scene.add(l); }
-  return { state, STAND, enter, leave, shoot, get on() { return state.on; }, BALLS };
+  // a tap shoots at the hoop nearest where you tapped across the screen, with the right power and a little wobble
+  function tapShoot(px) {
+    const b = state.hand; if (!b) return;
+    const sx = sh => (new THREE.Vector3(HX, HY, sh.z).project(cam).x + 1) / 2 * innerWidth;
+    const sh = SHAPES.reduce((a, c) => Math.abs(sx(c) - px) < Math.abs(sx(a) - px) ? c : a);
+    state.hand = null; b.held = false; b.live = true; b.scored = false; b.prevY = b.p.y;
+    const T = new THREE.Vector3(HX - 0.02 + (Math.random() - 0.5) * 0.02, HY + 0.02, sh.z + (Math.random() - 0.5) * 0.02), P = b.p, d = Math.hypot(T.x - P.x, T.z - P.z), h = T.y - P.y, th = 0.95;
+    const v = Math.sqrt(9.8 * d * d / (2 * Math.cos(th) ** 2 * Math.max(0.2, d * Math.tan(th) - h))) * (1 + (Math.random() - 0.5) * 0.02);
+    b.v.set((T.x - P.x) / d * v * Math.cos(th), v * Math.sin(th), (T.z - P.z) / d * v * Math.cos(th)); sfx.throw();
+    setTimeout(() => { if (state.on) takeBall(); }, 600);
+  }
+  // a LEAVE button while you are at the line
+  const btn = document.createElement('button'); btn.textContent = 'LEAVE';
+  Object.assign(btn.style, { position: 'fixed', left: '50%', bottom: 'calc(22px + env(safe-area-inset-bottom))', transform: 'translateX(-50%)', zIndex: 4, display: 'none',
+    font: "10px 'Press Start 2P', monospace", color: '#f4f1ea', background: 'rgba(0,0,0,0.55)', border: '1px solid rgba(244,241,234,0.5)', padding: '9px 14px', cursor: 'pointer' });
+  document.body.appendChild(btn);
+  const enter0 = enter, leave0 = leave;
+  function enterB() { enter0(); btn.style.display = 'block'; }
+  function leaveB() { leave0(); btn.style.display = 'none'; }
+  btn.addEventListener('click', e => { e.stopPropagation(); leaveB(); });
+  return { state, STAND, enter: enterB, leave: leaveB, shoot, tapShoot, get on() { return state.on; }, BALLS };
 })();
 function playHoops() {
   // walk to the line, up the stairs first if need be, then pick up a ball
@@ -2561,8 +2585,8 @@ function release(e) {
   if (e.pointerId === pad.id) { pad.id = null; pad.x = pad.y = 0; joy.classList.remove('on'); }
   if (e.pointerId === look.id) look.id = null;
   const t = taps.get(e.pointerId); taps.delete(e.pointerId);
-  // playing hoops: a swipe up throws; a plain tap leaves the line
-  if (HOOPS.on && t && e.type === 'pointerup') { const dy = t.y - e.clientY; if (dy > 30) { HOOPS.shoot(e.clientX - t.x, dy); return; } HOOPS.leave(); }
+  // at the hoops: every tap is a shot
+  if (HOOPS.on) { if (t && e.type === 'pointerup') HOOPS.tapShoot(e.clientX); return; }
   if (!t || e.type !== 'pointerup' || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 10 || performance.now() - t.t > 400) return;
   ptr.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(ptr, cam);
   const hit = ray.intersectObjects(scene.children, true).find(h => h.object !== marker && h.object.visible && !h.object.userData.passTap && !(RIFLE.on && h.object.userData.etGun));
